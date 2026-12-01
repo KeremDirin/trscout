@@ -20,6 +20,58 @@ app.use(express.json());
 // Sadece public/ klasörü servis edilir; server.js, package.json ve .env dışarı açılmaz.
 app.use(express.static(path.join(__dirname, 'public')));
 
+// ─── Filtreler ───────────────────────────────────────────────────────────────
+// Her filtre aramanın kendisini değiştirir: sorguya kelime ekler veya tarih aralığını belirler.
+
+const SECTORS = {
+  '':         { label: 'Tüm sektörler', q: '' },
+  fintech:    { label: 'Fintech', q: 'fintech' },
+  ecommerce:  { label: 'E-ticaret / D2C', q: 'ecommerce' },
+  saas:       { label: 'SaaS / B2B', q: 'B2B SaaS' },
+  healthtech: { label: 'Sağlık teknolojisi', q: 'healthtech' },
+  edtech:     { label: 'Eğitim teknolojisi', q: 'edtech' },
+  ai:         { label: 'Yapay zeka araçları', q: 'AI' },
+  logistics:  { label: 'Lojistik', q: 'logistics' },
+  proptech:   { label: 'Emlak teknolojisi', q: 'proptech' },
+  gaming:     { label: 'Oyun', q: 'gaming' },
+  hrtech:     { label: 'İK teknolojisi', q: 'HR tech' },
+  climate:    { label: 'İklim / enerji', q: 'climate tech' },
+  foodtech:   { label: 'Gıda teknolojisi', q: 'food tech' }
+};
+
+const REGIONS = {
+  '':     { label: 'Tüm dünya', q: '' },
+  us:     { label: 'ABD', q: 'US' },
+  europe: { label: 'Avrupa', q: 'European' },
+  asia:   { label: 'Asya', q: 'Asian' },
+  mea:    { label: 'Orta Doğu ve Afrika', q: 'Middle East Africa' },
+  latam:  { label: 'Latin Amerika', q: 'Latin American' }
+};
+
+const STAGES = {
+  '':   { label: 'Fark etmez', queries: ['raises seed round', 'raises series A'] },
+  seed: { label: 'Pre-seed ve Seed', queries: ['raises seed round', 'raises pre-seed'] },
+  a:    { label: 'Series A', queries: ['raises series A', 'series A funding round'] },
+  late: { label: 'Series B ve sonrası', queries: ['raises series B', 'raises series C'] }
+};
+
+const PERIODS = {
+  m:  { label: 'Son 1 ay', tbs: 'qdr:m' },
+  m3: { label: 'Son 3 ay', tbs: 'qdr:m3' },
+  y:  { label: 'Son 1 yıl', tbs: 'qdr:y' }
+};
+
+function readFilters(query) {
+  const pick = (table, value, fallback = '') => (Object.hasOwn(table, value) ? value : fallback);
+  return {
+    sector: pick(SECTORS, query.sector),
+    region: pick(REGIONS, query.region),
+    stage: pick(STAGES, query.stage),
+    period: pick(PERIODS, query.period, 'm3'),
+    smallTeam: query.smallTeam === '1'
+  };
+}
+
 // ─── Yardımcılar ─────────────────────────────────────────────────────────────
 
 // Kullanıcıya gösterilecek mesajı ve HTTP kodunu taşıyan hata
@@ -29,17 +81,6 @@ class AppError extends Error {
     this.userMessage = userMessage;
     this.status = status;
   }
-}
-
-// Yıllar koda gömülü değil, bugünün tarihinden hesaplanır
-function yearWindow() {
-  const current = new Date().getFullYear();
-  return {
-    current,
-    previous: current - 1,
-    newsCutoff: current - 1,      // Bundan eski yıl geçen haberler elenir
-    foundedCutoff: current - 3    // Bundan önce kurulan şirketler elenir
-  };
 }
 
 // IP başına basit istek sınırı (ek paket gerektirmez)
@@ -59,34 +100,9 @@ function rateLimit(req, res, next) {
   next();
 }
 
-const SECTOR_LABELS = {
-  fintech: 'fintech', ecommerce: 'ecommerce D2C', saas: 'B2B SaaS',
-  healthtech: 'healthtech', edtech: 'edtech', ai: 'AI tools',
-  logistics: 'logistics', proptech: 'proptech', gaming: 'gaming', hrtech: 'HR tech'
-};
+// ─── 1. kaynak: Serper Google Haberler (ucuz) ────────────────────────────────
 
-const REGULATION = {
-  fintech: 'yüksek', healthtech: 'yüksek',
-  ecommerce: 'orta', logistics: 'orta', proptech: 'orta',
-  saas: 'düşük', ai: 'düşük', edtech: 'düşük', gaming: 'düşük', hrtech: 'düşük'
-};
-
-const MOMENTUM = {
-  proven: 'proven in USA, no strong competitor in Turkey yet — ideal entry window',
-  pioneer: 'very early stage globally, pioneer opportunity, high risk high reward',
-  moving: 'Turkey market just starting, 1-2 players appeared, last entry window'
-};
-
-const BARRIER = {
-  open: 'low barrier, solo founder MVP possible in weeks',
-  mid: 'medium barrier, network or tech advantage required',
-  fortress: 'high barrier — license or large capital needed, but highly protected market'
-};
-
-// ─── 1. kaynak: Serper (ucuz) ────────────────────────────────────────────────
-
-// Google Haberler araması: başlıklar "X raises $10M seed" biçiminde, şirket adı içerir.
-// tbs: qdr:m = son 1 ay, qdr:y = son 1 yıl
+// Haber başlıkları "X raises $10M seed" biçiminde, şirket adını içerir.
 async function searchWithSerper({ q, tbs }) {
   const response = await fetch('https://google.serper.dev/news', {
     method: 'POST',
@@ -110,33 +126,18 @@ async function searchWithSerper({ q, tbs }) {
   return data?.news || [];
 }
 
-// Metindeki en büyük yıl eşikten küçükse eski haber sayılır; yıl yoksa dahil edilir
-function filterFreshResults(results, cutoffYear) {
-  return results.filter(item => {
-    const text = `${item?.title || ''} ${item?.snippet || ''}`;
-    const years = [...text.matchAll(/\b(20\d{2})\b/g)].map(m => parseInt(m[1], 10));
-    if (years.length === 0) return true;
-    const isOld = Math.max(...years) < cutoffYear;
-    if (isOld) console.log(`[FILTER] Eski haber elendi: ${(item?.title || '').slice(0, 60)}`);
-    return !isOld;
-  });
-}
-
 // Ücretsiz plana uygun sorgular: site:, tırnak ve OR yok
-async function fetchFromSerper(sectorKey) {
-  const y = yearWindow();
-  const label = SECTOR_LABELS[sectorKey] || '';
-  const queries = [
-    { q: `${label} startup raises seed round`.trim(), tbs: 'qdr:m' },
-    { q: `${label} startup raises series A`.trim(), tbs: 'qdr:y' }
-  ];
+async function fetchFromSerper(filters) {
+  const words = [REGIONS[filters.region].q, SECTORS[filters.sector].q].filter(Boolean).join(' ');
+  const tbs = PERIODS[filters.period].tbs;
+  const queries = STAGES[filters.stage].queries.map(s => ({ q: `${words} startup ${s}`.trim(), tbs }));
 
-  // Google Haberler aynı sorguya bazen boş dönüyor: boş gelirse son 1 yılla bir kez daha dene
+  // Google Haberler aynı sorguya bazen boş dönüyor: boş gelirse bir kez daha dene
   const searchWithRetry = async query => {
     const results = await searchWithSerper(query);
-    if (results.length > 0 || query.tbs === 'qdr:y') return results;
-    console.log(`[SERPER] Boş sonuç, son 1 yılla tekrar deneniyor: ${query.q}`);
-    return searchWithSerper({ ...query, tbs: 'qdr:y' });
+    if (results.length > 0) return results;
+    console.log(`[SERPER] Boş sonuç, tekrar deneniyor: ${query.q}`);
+    return searchWithSerper(query);
   };
 
   const settled = await Promise.allSettled(queries.map(searchWithRetry));
@@ -158,9 +159,8 @@ async function fetchFromSerper(sectorKey) {
       return true;
     });
 
-  const fresh = filterFreshResults(unique, y.newsCutoff);
-  console.log(`[SERPER] ${unique.length} sonuçtan ${fresh.length} taze kaldı`);
-  return fresh.slice(0, 20).map((r, i) => ({
+  console.log(`[SERPER] ${queries.map(q => q.q).join(' | ')} (${tbs}) → ${unique.length} haber`);
+  return unique.slice(0, 20).map((r, i) => ({
     index: i + 1,
     title: r?.title || '',
     snippet: r?.snippet || '',
@@ -175,9 +175,11 @@ async function fetchFromSerper(sectorKey) {
 const OUTPUT_SCHEMA = `[
   {
     "name": "Gerçek şirket adı",
+    "country": "Şirketin merkezi olduğu ülke, Türkçe",
+    "foundedYear": 2024,
     "sector": "Sektör Türkçe",
     "stage": "Yatırım turu — tutar",
-    "oneLiner": "Ne yaptığı max 10 kelime Türkçe",
+    "oneLiner": "Ne yaptığı, en fazla 10 kelime, Türkçe",
     "whatItDoes": "İş modeli Türkçe 2-3 cümle",
     "trOpportunity": "Türkiye fırsatı Türkçe 2-3 cümle",
     "trRisk": "En büyük risk Türkçe 1 cümle",
@@ -190,44 +192,55 @@ const OUTPUT_SCHEMA = `[
     "barrierDetail": "Sermaye ve ekip Türkçe 1-2 cümle",
     "revenueModel": "Abonelik",
     "revenueDetail": "Gelir detayı Türkçe 1-2 cümle",
-    "hype": "sessiz",
-    "kurulus_yili": 2025,
+    "regulatoryRisk": "orta",
     "website": ""
   }
 ]
 
-momentum: "Amerika kanıtladı", "Dünyada da yeni", "Tren hareket etti"
+momentum: "Dünyada kanıtlandı", "Dünyada da yeni", "Türkiye'de başladı"
 barrier: "Açık pazar", "Orta bariyer", "Kaleli pazar"
-revenueModel: "Abonelik", "Marketplace", "Finansal ürün", "Doğrudan satış"
-hype: "sessiz", "yükselen", "zirve"
-trScore: 1-10 arası tam sayı`;
+revenueModel: "Abonelik", "Marketplace", "Finansal ürün", "Doğrudan satış", "Reklam", "İşlem ücreti"
+regulatoryRisk: Türkiye'deki düzenleme yükü (BDDK, SPK, KVKK, Sağlık Bakanlığı vb.): "düşük", "orta", "yüksek"
+trScore: Türkiye'ye uyarlanabilirlik, 1-10 arası tam sayı
+foundedYear: bilinmiyorsa null`;
 
-function buildPrompts({ sectorKey, momentum, barrier, searchData, count = TARGET_STARTUPS, exclude = [] }) {
-  const y = yearWindow();
-  const sectorText = SECTOR_LABELS[sectorKey] || 'tüm sektörler';
+function buildPrompts({ filters, searchData, count = TARGET_STARTUPS, exclude = [] }) {
+  const sector = SECTORS[filters.sector];
+  const region = REGIONS[filters.region];
+  const stage = STAGES[filters.stage];
+  const period = PERIODS[filters.period];
 
   const sourceRule = searchData
-    ? '1. SADECE verilen arama sonuçlarının title veya snippet alanlarında geçen gerçek şirket adlarını kullan. Kendi eğitim verinden şirket adı üretme.'
-    : `1. web_search aracıyla son birkaç aya ait tek tek yatırım haberlerini ara (ör. "${SECTOR_LABELS[sectorKey] || ''} startup raises seed round", "... raises series A"). Liste ve rehber sayfaları yerine şirket adını başlıkta veren haberleri kullan. Hedefin istenen sayıda şirket bulmak: ilk arama yetmezse farklı kelimelerle tekrar ara. SADECE aramada bulduğun gerçek şirketleri yaz. Kendi eğitim verinden şirket adı üretme.`;
+    ? '1. SADECE verilen haberlerin başlık veya özetinde geçen gerçek şirket adlarını kullan. Kendi eğitim verinden şirket adı üretme.'
+    : `1. web_search aracıyla ${period.label.toLowerCase()} içinde çıkmış, tek tek yatırım haberlerini ara (ör. "${[region.q, sector.q].filter(Boolean).join(' ')} startup ${stage.queries[0]}"). Liste ve rehber sayfaları yerine şirket adını başlıkta veren haberleri kullan. Hedefin istenen sayıda şirket bulmak: ilk arama yetmezse farklı kelimelerle tekrar ara. SADECE aramada bulduğun gerçek şirketleri yaz. Kendi eğitim verinden şirket adı üretme.`;
 
-  const system = `Sen bir startup veri analiz motorusun.
+  const rules = [
+    sourceRule,
+    'Yatırım alan girişimi seç; yatırım fonlarını, VC şirketlerini ve sektör raporlarını şirket gibi listeleme.',
+    'website alanına şirketin resmi sitesini SADECE verilerde açıkça görüyorsan yaz (https://... biçiminde). Emin değilsen boş bırak.',
+    'Savunma, askeri, government-only, DoD contractor ve silah teknolojisi şirketlerini dahil etme.'
+  ];
+  if (filters.region) rules.push(`Sadece merkezi ${region.label} bölgesinde olan şirketleri dahil et.`);
+  if (filters.stage) rules.push(`Sadece ${stage.label} aşamasında yatırım almış şirketleri dahil et.`);
+  if (filters.smallTeam) {
+    rules.push('Sadece Türkiye\'de 2-5 kişilik bir ekiple, lisans veya büyük sermaye gerektirmeden başlatılabilecek iş modellerini dahil et (barrier alanı "Açık pazar" olmalı).');
+  }
+  rules.push('Yanıtın SADECE geçerli bir JSON array olacak. Öncesinde veya sonrasında başka metin yazma.');
+
+  const system = `Sen bir startup veri analiz motorusun. Görevin dünyada yeni yatırım almış girişimleri bulmak ve Türkiye pazarına ne kadar uyarlanabileceklerini değerlendirmek.
 
 KESİN KURALLAR:
-${sourceRule}
-2. website alanına şirketin resmi sitesini SADECE verilerde açıkça görüyorsan yaz (https://... biçiminde). Emin değilsen boş bırak.
-3. Savunma, askeri, government-only, DoD contractor ve silah teknolojisi şirketlerini dahil etme.
-4. Kuruluş yılı ${y.foundedCutoff} öncesi olan şirketleri ekleme. Kuruluş yılı tespit edilemiyorsa dahil et ve kurulus_yili alanını null yap.
-5. Yanıtın SADECE geçerli bir JSON array olacak. Öncesinde veya sonrasında başka metin yazma.`;
+${rules.map((r, i) => (i === 0 ? r : `${i + 1}. ${r}`)).join('\n')}`;
 
   const dataBlock = searchData
-    ? `CANLI ARAMA VERİSİ:\n${JSON.stringify(searchData, null, 2)}\n\n`
+    ? `YATIRIM HABERLERİ (${period.label}):\n${JSON.stringify(searchData, null, 2)}\n\n`
     : '';
+  const excludeLine = exclude.length ? `Bu şirketler zaten listede, tekrar etme: ${exclude.join(', ')}\n\n` : '';
 
-  const user = `${dataBlock}FİLTRELER:
-- Sektör: ${sectorText}
-- Momentum: ${MOMENTUM[momentum] || 'herhangi'}
-- Bariyer: ${BARRIER[barrier] || 'herhangi'}
-${exclude.length ? `- Bu şirketler zaten listede, tekrar etme: ${exclude.join(', ')}\n` : ''}
+  const user = `${dataBlock}${excludeLine}Sektör: ${sector.label}
+Bölge: ${region.label}
+Aşama: ${stage.label}
+
 Türkiye için en uygun ${count} şirketi seç ve analiz et. Çıktı biçimi:
 
 ${OUTPUT_SCHEMA}`;
@@ -296,17 +309,14 @@ function parseStartups(text) {
 }
 
 function validateStartups(list) {
-  const { foundedCutoff } = yearWindow();
   return list.filter(s => {
-    if (!s || typeof s.name !== 'string' || s.name.trim().length <= 2) return false;
+    if (!s || typeof s.name !== 'string' || s.name.trim().length < 2) return false;
     const score = Number(s.trScore);
     if (!Number.isFinite(score) || score < 1 || score > 10) return false;
     s.trScore = Math.round(score);
-    const year = Number(s.kurulus_yili);
-    if (s.kurulus_yili != null && Number.isFinite(year) && year < foundedCutoff) {
-      console.log(`[FILTER] Kuruluş yılı elendi (${year}): ${s.name}`);
-      return false;
-    }
+    const year = Number(s.foundedYear);
+    s.foundedYear = s.foundedYear != null && Number.isInteger(year) && year > 1900 ? year : null;
+    if (!['düşük', 'orta', 'yüksek'].includes(s.regulatoryRisk)) s.regulatoryRisk = 'orta';
     // Sadece http(s) adreslerini kabul et
     try {
       const u = new URL(s.website);
@@ -342,25 +352,25 @@ function toAppError(err) {
 // ─── ANA ROUTE ───────────────────────────────────────────────────────────────
 
 app.get('/api/search', rateLimit, async (req, res) => {
-  const { sector = '', momentum = '', barrier = '' } = req.query;
-  const sectorKey = Object.hasOwn(SECTOR_LABELS, sector) ? sector : '';
+  const filters = readFilters(req.query);
 
   try {
     if (!process.env.ANTHROPIC_API_KEY) {
       throw new AppError('ANTHROPIC_API_KEY eksik. .env dosyasına ekle.', 500);
     }
     const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
+    console.log('[SEARCH] Filtreler:', JSON.stringify(filters));
 
-    // AŞAMA 1: Önce Serper (ucuz). Hata verirse veya az sonuç dönerse Claude web aramasına geç.
+    // AŞAMA 1: Önce Serper (ucuz). Hata verirse veya az haber dönerse Claude web aramasına geç.
     let searchData = null;
     let fallbackReason = '';
     if (!process.env.SERPER_API_KEY) {
       fallbackReason = 'Serper anahtarı yok';
     } else {
       try {
-        searchData = await fetchFromSerper(sectorKey);
+        searchData = await fetchFromSerper(filters);
         if (searchData.length < MIN_SERPER_RESULTS) {
-          fallbackReason = `Serper yeterli taze sonuç bulamadı (${searchData.length})`;
+          fallbackReason = `Serper yeterli haber bulamadı (${searchData.length})`;
           searchData = null;
         }
       } catch (err) {
@@ -373,7 +383,7 @@ app.get('/api/search', rateLimit, async (req, res) => {
     if (fallbackReason) console.log(`[SEARCH] Claude web aramasına geçiliyor: ${fallbackReason}`);
 
     let startups = validateStartups(await callClaude(client, {
-      ...buildPrompts({ sectorKey, momentum, barrier, searchData }),
+      ...buildPrompts({ filters, searchData }),
       useWebSearch: !searchData
     }));
 
@@ -383,28 +393,23 @@ app.get('/api/search', rateLimit, async (req, res) => {
       console.log(`[SEARCH] Serper'dan ${startups.length} startup çıktı, ${missing} tanesi web aramasıyla tamamlanıyor`);
       fallbackReason = `Serper verisinden ${startups.length} startup çıktı`;
       const extra = validateStartups(await callClaude(client, {
-        ...buildPrompts({
-          sectorKey, momentum, barrier, searchData: null,
-          count: missing,
-          exclude: startups.map(s => s.name)
-        }),
+        ...buildPrompts({ filters, searchData: null, count: missing, exclude: startups.map(s => s.name) }),
         useWebSearch: true
       }));
       const seen = new Set(startups.map(s => s.name.trim().toLowerCase()));
       const fresh = extra.filter(s => !seen.has(s.name.trim().toLowerCase()));
-      startups = [...startups, ...fresh].slice(0, TARGET_STARTUPS);
+      startups = [...startups, ...fresh];
       if (fresh.length) source = startups.length > fresh.length ? 'serper+web_search' : 'web_search';
     }
 
     if (startups.length === 0) {
-      throw new AppError('Bu filtrelerle uygun startup bulunamadı. Farklı filtre dene.', 422);
+      throw new AppError('Bu filtrelerle uygun startup bulunamadı. Filtreleri genişletip tekrar dene.', 422);
     }
 
-    const regulatoryRisk = REGULATION[sectorKey] || 'orta';
-    startups.forEach(s => { s.regulatoryRisk = regulatoryRisk; });
+    startups = startups.sort((a, b) => b.trScore - a.trScore).slice(0, TARGET_STARTUPS);
 
     console.log(`[SUCCESS] ${startups.length} startup döndürüldü (kaynak: ${source})`);
-    res.json({ success: true, data: startups, meta: { source, fallbackReason } });
+    res.json({ success: true, data: startups, meta: { source, fallbackReason, filters } });
   } catch (rawErr) {
     const err = toAppError(rawErr);
     console.error('[ERROR]', err.message);

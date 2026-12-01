@@ -1,13 +1,20 @@
-# TRScout 🇺🇸→🇹🇷
+# TRScout 🌍→🇹🇷
 
-Amerika'da yatırım almış startupları Türkiye pazarına uygunluğuna göre analiz eden AI destekli araştırma aracı.
+Dünyada yeni yatırım almış girişimleri bulup Türkiye pazarına ne kadar uyarlanabileceklerini analiz eden AI destekli araştırma aracı.
 
-## Özellikler
-- **Pazar Momentumu** — Dünyada yeni, Amerika'da kanıtlanmış veya son fırsat analizi
-- **Giriş Bariyeri** — Açık pazar, orta bariyer veya kaleli pazar tespiti
-- **Türkiye Uygunluk Skoru** (1-10) — Her startup için TR fit analizi
-- **Regülasyon Riski** — Sektöre göre otomatik BDDK/KVKK/SPK risk tespiti
-- **Pazar Büyüklüğü, Rakip ve Gelir Modeli** detayları
+## Filtreler
+Her filtre aramanın kendisini değiştirir:
+- **Sektör** — fintech, SaaS, sağlık, lojistik, iklim ve diğerleri
+- **Bölge** — tüm dünya, ABD, Avrupa, Asya, Orta Doğu ve Afrika, Latin Amerika
+- **Yatırım aşaması** — pre-seed/seed, Series A, Series B ve sonrası
+- **Zaman aralığı** — son 1 ay, 3 ay veya 1 yıl içindeki yatırım haberleri
+- **Küçük ekiple başlanabilir** — lisans veya büyük sermaye gerektirmeyen iş modelleri
+
+## Her dosyada
+- **Türkiye uyum skoru** (1-10)
+- Ne yaptığı, Türkiye fırsatı, pazar büyüklüğü, Türkiye'deki rakip
+- Neden şimdi, giriş bariyeri, gelir modeli, en büyük risk
+- Türkiye'deki regülasyon yükü (BDDK, SPK, KVKK vb.)
 
 ## Teknolojiler
 - Node.js + Express

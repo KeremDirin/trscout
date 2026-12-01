@@ -3,217 +3,286 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>TRScout — Amerika'dan Türkiye'ye Startup Radar</title>
-<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<title>TRScout — Dünyadan Türkiye'ye girişim radarı</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,500..900&family=Courier+Prime:wght@400;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
 :root {
-  --bg: #0a0a0a; --bg2: #111; --bg3: #1a1a1a;
-  --border: rgba(255,255,255,0.08); --border-h: rgba(255,255,255,0.18);
-  --text: #f0ede8; --text2: #999; --text3: #444;
-  --accent: #d4f53c; --green: #3dffa0; --amber: #f5a623; --red: #ff4d3d; --purple: #a78bfa;
+  --paper: #F4EFE4;
+  --paper-card: #FBF8F2;
+  --ink: #1D2B44;
+  --ink-soft: #4A5468;
+  --grid: rgba(29, 43, 68, 0.055);
+  --red: #B93A2E;
+  --green: #2F6B45;
+  --amber: #9A5F0E;
+  --marker: #F2D45C;
+  --display: 'Archivo', 'Arial Black', sans-serif;
+  --mono: 'Courier Prime', 'Courier New', monospace;
+  --body: 'IBM Plex Sans', system-ui, sans-serif;
 }
-body { background: var(--bg); color: var(--text); font-family: 'DM Sans', sans-serif; font-size: 15px; line-height: 1.6; min-height: 100vh; }
- 
-nav { position: fixed; top: 0; left: 0; right: 0; z-index: 100; display: flex; align-items: center; justify-content: space-between; padding: 1.2rem 2.5rem; border-bottom: 1px solid var(--border); background: rgba(10,10,10,0.92); backdrop-filter: blur(16px); }
-.logo { font-family: 'Syne', sans-serif; font-weight: 800; font-size: 1.15rem; letter-spacing: -0.02em; }
-.logo span { color: var(--accent); }
-.nav-tag { font-size: 11px; color: var(--text3); letter-spacing: 0.1em; text-transform: uppercase; }
- 
-.hero { padding: 9rem 2.5rem 3rem; max-width: 960px; margin: 0 auto; }
-.eyebrow { display: inline-flex; align-items: center; gap: 8px; font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--accent); margin-bottom: 1.5rem; }
-.eyebrow::before { content: ''; width: 24px; height: 1px; background: var(--accent); }
-h1 { font-family: 'Syne', sans-serif; font-size: clamp(2.6rem, 6vw, 4.8rem); font-weight: 800; line-height: 0.95; letter-spacing: -0.04em; margin-bottom: 1.4rem; }
-h1 em { font-style: normal; color: var(--accent); }
-.hero-sub { font-size: 1rem; color: var(--text2); max-width: 500px; line-height: 1.7; }
- 
-.search-panel { max-width: 960px; margin: 0 auto; padding: 0 2.5rem 2rem; }
-.filters-grid { display: grid; grid-template-columns: 1.2fr 1.4fr 1.4fr auto; gap: 10px; align-items: end; margin-bottom: 10px; }
-.filter-group label { display: block; font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--text3); margin-bottom: 8px; font-weight: 500; }
- 
-select {
-  width: 100%; background: var(--bg3); border: 1px solid var(--border); color: var(--text);
-  padding: 0.85rem 2.5rem 0.85rem 1rem; font-family: 'DM Sans', sans-serif; font-size: 13px;
-  border-radius: 8px; appearance: none; cursor: pointer; transition: border-color 0.2s, background 0.2s;
-  background-image: url("data:image/svg+xml,%3Csvg width='10' height='6' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M1 1l4 4 4-4' stroke='%23666' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");
-  background-repeat: no-repeat; background-position: right 14px center;
+
+html { -webkit-text-size-adjust: 100%; }
+
+body {
+  background-color: var(--paper);
+  background-image:
+    linear-gradient(var(--grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+  background-size: 28px 28px;
+  color: var(--ink);
+  font-family: var(--body);
+  font-size: 16px;
+  line-height: 1.6;
+  min-height: 100vh;
 }
-select:hover { border-color: var(--border-h); background-color: #222; }
-select:focus { outline: none; border-color: var(--accent); }
- 
-.search-btn {
-  background: var(--accent); color: #0a0a0a; border: none;
-  padding: 0.85rem 1.8rem; font-family: 'Syne', sans-serif; font-weight: 700;
-  font-size: 13px; letter-spacing: 0.06em; border-radius: 8px; cursor: pointer;
-  transition: all 0.2s; white-space: nowrap; height: 46px;
+
+.wrap { max-width: 1040px; margin: 0 auto; padding: 0 28px; }
+
+:focus-visible { outline: 3px solid var(--marker); outline-offset: 2px; }
+
+/* ── MASTHEAD ─────────────────────────────────────────── */
+.masthead { border-bottom: 3px double var(--ink); background: var(--paper); }
+.masthead .wrap { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-top: 18px; padding-bottom: 14px; }
+.logo { font-family: var(--display); font-weight: 900; font-stretch: 125%; font-size: 1.45rem; letter-spacing: -0.01em; display: flex; align-items: center; gap: 10px; }
+.logo-mark { width: 26px; height: 26px; border: 3px solid var(--red); border-radius: 50%; position: relative; flex-shrink: 0; }
+.logo-mark::after { content: ''; position: absolute; inset: 5px; background: var(--red); border-radius: 50%; }
+.report-meta { font-family: var(--mono); font-size: 14px; text-align: right; line-height: 1.4; }
+.report-meta strong { font-weight: 700; }
+
+/* ── INTRO ────────────────────────────────────────────── */
+.intro { padding: 56px 0 36px; display: grid; grid-template-columns: 1.5fr 1fr; gap: 48px; align-items: end; }
+.kicker { font-family: var(--mono); font-weight: 700; font-size: 14px; letter-spacing: 0.06em; color: var(--red); margin-bottom: 14px; }
+h1 { font-family: var(--display); font-weight: 850; font-stretch: 112%; font-size: clamp(2.3rem, 5.2vw, 3.9rem); line-height: 1.02; letter-spacing: -0.025em; }
+.mark { background: linear-gradient(transparent 58%, var(--marker) 58%, var(--marker) 92%, transparent 92%); padding: 0 4px; margin: 0 -4px; }
+.lede { margin-top: 20px; font-size: 1.08rem; max-width: 34em; }
+
+.steps { list-style: none; border-left: 2px solid var(--ink); padding-left: 18px; font-family: var(--mono); font-size: 15px; }
+.steps li { padding: 6px 0; }
+.steps b { color: var(--red); margin-right: 8px; }
+
+/* ── ARAMA EMRİ ───────────────────────────────────────── */
+.order { background: var(--paper-card); border: 2px solid var(--ink); box-shadow: 6px 6px 0 var(--ink); padding: 26px 28px 24px; position: relative; }
+.order-title { position: absolute; top: -15px; left: 22px; background: var(--ink); color: var(--paper); font-family: var(--mono); font-weight: 700; font-size: 14px; letter-spacing: 0.08em; padding: 3px 12px; }
+.fields { display: grid; grid-template-columns: repeat(4, 1fr); gap: 22px; }
+.field label { display: block; font-family: var(--mono); font-weight: 700; font-size: 14px; letter-spacing: 0.04em; margin-bottom: 6px; }
+.field select {
+  width: 100%; appearance: none; -webkit-appearance: none;
+  font: 500 17px var(--body); color: var(--ink);
+  background: transparent url("data:image/svg+xml,%3Csvg width='12' height='8' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M1 1.5l5 5 5-5' stroke='%231D2B44' stroke-width='2' fill='none'/%3E%3C/svg%3E") no-repeat right 4px center;
+  border: none; border-bottom: 2px solid var(--ink); border-radius: 0;
+  padding: 8px 26px 8px 2px; cursor: pointer;
 }
-.search-btn:hover { background: #c4e030; transform: translateY(-1px); box-shadow: 0 4px 20px rgba(212,245,60,0.3); }
-.search-btn:active { transform: translateY(0); }
-.search-btn:disabled { background: var(--bg3); color: var(--text3); cursor: not-allowed; transform: none; box-shadow: none; }
- 
-.status-bar { display: flex; align-items: center; gap: 8px; padding: 0.5rem 0; font-size: 12px; color: var(--text3); min-height: 32px; }
-.dot { width: 5px; height: 5px; border-radius: 50%; background: var(--text3); flex-shrink: 0; }
-.dot.active { background: var(--accent); animation: pulse 1.2s infinite; }
-@keyframes pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:0.3;transform:scale(0.6)} }
- 
-.results-section { max-width: 960px; margin: 0 auto; padding: 0 2.5rem 6rem; }
-.results-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 1.2rem; padding-bottom: 1rem; border-bottom: 1px solid var(--border); }
-.results-count { font-family: 'Syne', sans-serif; font-size: 0.75rem; font-weight: 700; color: var(--text3); letter-spacing: 0.1em; text-transform: uppercase; }
-.results-count span { color: var(--accent); }
- 
-.cards { display: flex; flex-direction: column; gap: 3px; }
- 
-.card { background: #0f0f0f; border: 1px solid var(--border); border-radius: 14px; overflow: hidden; animation: fadeUp 0.35s ease both; transition: border-color 0.2s, background 0.2s; }
-.card:hover { border-color: rgba(255,255,255,0.14); background: #121212; }
-@keyframes fadeUp { from{opacity:0;transform:translateY(14px)} to{opacity:1;transform:translateY(0)} }
- 
-/* CARD HEADER */
-.card-header { padding: 1.4rem 1.6rem 1.2rem; display: flex; align-items: flex-start; justify-content: space-between; gap: 1.2rem; cursor: pointer; }
-.card-left { flex: 1; min-width: 0; }
- 
-.tag-bar { display: flex; align-items: center; gap: 5px; margin-bottom: 0.8rem; flex-wrap: wrap; }
-.tag { font-size: 9px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; padding: 3px 8px; border-radius: 4px; border: 1px solid; white-space: nowrap; }
-.tag-sector { color: var(--accent); border-color: rgba(212,245,60,0.25); background: rgba(212,245,60,0.06); }
-.tag-momentum-proven { color: var(--accent); border-color: rgba(212,245,60,0.2); background: rgba(212,245,60,0.05); }
-.tag-momentum-pioneer { color: var(--purple); border-color: rgba(167,139,250,0.2); background: rgba(167,139,250,0.05); }
-.tag-momentum-moving { color: var(--amber); border-color: rgba(245,166,35,0.2); background: rgba(245,166,35,0.05); }
-.tag-revenue { color: var(--text2); border-color: var(--border); background: transparent; }
-.tag-barrier-open { color: var(--green); border-color: rgba(61,255,160,0.2); background: rgba(61,255,160,0.04); }
-.tag-barrier-mid { color: var(--amber); border-color: rgba(245,166,35,0.2); background: rgba(245,166,35,0.04); }
-.tag-barrier-fortress { color: var(--red); border-color: rgba(255,77,61,0.2); background: rgba(255,77,61,0.04); }
- 
-.reg-dot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; display: inline-block; margin-right: 3px; }
-.reg-low-dot { background: var(--green); }
-.reg-mid-dot { background: var(--amber); }
-.reg-high-dot { background: var(--red); }
-.tag-reg { display: inline-flex; align-items: center; }
- 
-.hype-tag { font-size: 11px; }
- 
-.card-name { font-family: 'Syne', sans-serif; font-size: 1.3rem; font-weight: 800; letter-spacing: -0.03em; margin-bottom: 0.25rem; line-height: 1.1; }
-.card-oneliner { font-size: 13px; color: var(--text2); font-style: italic; }
- 
-.card-right { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; flex-shrink: 0; }
-.score-wrap { display: flex; flex-direction: column; align-items: center; gap: 4px; }
-.score-badge { width: 54px; height: 54px; border-radius: 12px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; }
-.score-num { font-family: 'Syne', sans-serif; font-size: 1.5rem; font-weight: 800; line-height: 1; }
-.score-lbl { font-size: 8px; letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.5; }
-.score-high { background: rgba(61,255,160,0.1); border: 1px solid rgba(61,255,160,0.3); color: var(--green); }
-.score-mid { background: rgba(245,166,35,0.1); border: 1px solid rgba(245,166,35,0.3); color: var(--amber); }
-.score-low { background: rgba(255,77,61,0.1); border: 1px solid rgba(255,77,61,0.3); color: var(--red); }
-.expand-hint { font-size: 10px; color: var(--text3); letter-spacing: 0.06em; transition: color 0.2s; }
-.card-header.open .expand-hint { color: var(--accent); }
- 
-/* CARD BODY */
-.card-body { max-height: 0; overflow: hidden; transition: max-height 0.4s cubic-bezier(0.4,0,0.2,1); }
-.card-body.open { max-height: 1600px; }
-.card-inner { padding: 1.4rem 1.6rem 1.6rem; border-top: 1px solid var(--border); }
- 
-/* HIGHLIGHT ROW */
-.highlight-row { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 1px; background: var(--border); border-radius: 10px; overflow: hidden; margin-bottom: 1.4rem; }
-.hl-item { background: #131313; padding: 1rem 1.2rem; }
-.hl-label { font-size: 9px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--text3); margin-bottom: 6px; font-weight: 600; }
-.hl-value { font-size: 13px; color: var(--accent); font-weight: 500; line-height: 1.45; }
- 
-/* DETAIL GRID */
-.detail-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1.2rem; margin-bottom: 1.4rem; }
-.detail-block { }
-.detail-label { font-size: 9px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--text3); margin-bottom: 6px; font-weight: 600; }
-.detail-text { font-size: 13px; color: var(--text); line-height: 1.65; }
-.detail-text.risk { color: var(--amber); }
- 
-/* FOOTER */
-.card-footer { display: flex; gap: 8px; padding-top: 1.2rem; border-top: 1px solid var(--border); flex-wrap: wrap; }
-a.btn { text-decoration: none; display: inline-block; }
-.btn { font-size: 12px; padding: 7px 16px; border-radius: 7px; border: 1px solid var(--border); background: transparent; color: var(--text2); cursor: pointer; font-family: 'DM Sans', sans-serif; transition: all 0.2s; font-weight: 400; }
-.btn:hover { border-color: var(--accent); color: var(--accent); }
-.btn.primary { background: var(--accent); color: #0a0a0a; border-color: var(--accent); font-weight: 600; }
-.btn.primary:hover { background: #c4e030; }
- 
-footer { border-top: 1px solid var(--border); padding: 1.5rem 2.5rem; text-align: center; font-size: 12px; color: var(--text3); }
-footer strong { color: var(--text2); }
- 
-@media(max-width: 768px) {
-  nav { padding: 1rem 1.25rem; }
-  .hero { padding: 7rem 1.25rem 2.5rem; }
-  .search-panel, .results-section { padding-left: 1.25rem; padding-right: 1.25rem; }
-  .filters-grid { grid-template-columns: 1fr 1fr; gap: 8px; }
-  .search-btn { grid-column: 1/-1; height: 44px; }
-  .highlight-row { grid-template-columns: 1fr; }
+.field select:hover { background-color: rgba(242, 212, 92, 0.25); }
+
+.order-bottom { display: flex; align-items: center; justify-content: space-between; gap: 20px; margin-top: 26px; flex-wrap: wrap; }
+.check { display: flex; align-items: center; gap: 12px; cursor: pointer; font-size: 16px; }
+.check input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.check .box { width: 24px; height: 24px; border: 2px solid var(--ink); background: var(--paper); display: grid; place-items: center; flex-shrink: 0; }
+.check .box::after { content: '✕'; font: 700 17px var(--mono); color: var(--red); opacity: 0; transform: scale(0.4); transition: all .15s; }
+.check input:checked + .box::after { opacity: 1; transform: scale(1); }
+.check input:focus-visible + .box { outline: 3px solid var(--marker); outline-offset: 2px; }
+.check small { display: block; color: var(--ink-soft); font-size: 14px; }
+
+.go {
+  font-family: var(--display); font-weight: 800; font-stretch: 115%; font-size: 17px; letter-spacing: 0.02em;
+  background: var(--red); color: #fff; border: 2px solid var(--ink); box-shadow: 4px 4px 0 var(--ink);
+  padding: 13px 28px; cursor: pointer; transition: transform .1s, box-shadow .1s;
+}
+.go:hover { transform: translate(-1px, -1px); box-shadow: 5px 5px 0 var(--ink); }
+.go:active { transform: translate(3px, 3px); box-shadow: 1px 1px 0 var(--ink); }
+.go:disabled { background: var(--ink-soft); cursor: wait; transform: none; box-shadow: 4px 4px 0 var(--ink); }
+
+/* ── DURUM / YÜKLEME ──────────────────────────────────── */
+.status { font-family: var(--mono); font-size: 15px; margin: 30px 0 8px; min-height: 24px; }
+.status.error { color: var(--red); font-weight: 700; }
+
+.teletype { border: 2px dashed var(--ink); padding: 20px 24px; font-family: var(--mono); font-size: 16px; background: rgba(251, 248, 242, 0.7); }
+.teletype p { opacity: 0.35; transition: opacity .3s; }
+.teletype p.done { opacity: 1; }
+.teletype p.now { opacity: 1; }
+.teletype p.now::after { content: '▌'; animation: blink 1s steps(1) infinite; margin-left: 4px; }
+.teletype .clock { margin-top: 12px; color: var(--ink-soft); font-size: 14px; }
+@keyframes blink { 50% { opacity: 0; } }
+
+.empty { border: 2px dashed var(--ink-soft); padding: 34px 24px; text-align: center; font-family: var(--mono); color: var(--ink-soft); font-size: 16px; }
+
+/* ── SONUÇLAR ─────────────────────────────────────────── */
+.results-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; border-bottom: 2px solid var(--ink); padding-bottom: 10px; margin-bottom: 30px; }
+.results-head h2 { font-family: var(--display); font-weight: 850; font-stretch: 110%; font-size: 1.6rem; letter-spacing: -0.015em; }
+.results-head .summary { font-family: var(--mono); font-size: 14px; }
+
+.dossiers { display: flex; flex-direction: column; gap: 40px; padding-bottom: 40px; }
+
+.dossier { background: var(--paper-card); border: 2px solid var(--ink); position: relative; animation: drop .35s ease both; }
+@keyframes drop { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+.dossier-tab { position: absolute; top: -26px; left: -2px; background: var(--paper-card); border: 2px solid var(--ink); border-bottom: none; font-family: var(--mono); font-weight: 700; font-size: 14px; padding: 2px 14px 4px; letter-spacing: 0.05em; }
+
+.dossier-main { display: grid; grid-template-columns: 1fr auto; gap: 24px; padding: 24px 26px 20px; }
+.dossier h3 { font-family: var(--display); font-weight: 850; font-stretch: 108%; font-size: 1.85rem; line-height: 1.1; letter-spacing: -0.02em; }
+.facts { font-family: var(--mono); font-size: 15px; margin-top: 6px; color: var(--ink-soft); }
+.facts span + span::before { content: ' · '; }
+.one-liner { font-size: 1.12rem; margin-top: 12px; max-width: 40em; }
+
+.tags { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.tag { font-family: var(--mono); font-weight: 700; font-size: 13px; letter-spacing: 0.03em; text-transform: uppercase; border: 1.5px solid var(--ink); padding: 2px 9px; background: var(--paper); display: inline-flex; align-items: center; gap: 6px; }
+.tag.sector { background: var(--marker); }
+.tag .dot { width: 9px; height: 9px; border-radius: 50%; }
+
+/* Mühür */
+.stamp { width: 112px; height: 112px; border-radius: 50%; border: 4px double currentColor; display: grid; place-items: center; text-align: center; transform: rotate(-11deg); font-family: var(--mono); font-weight: 700; line-height: 1; mix-blend-mode: multiply; margin: 4px 6px 0 0; }
+.stamp .lbl { font-size: 12px; letter-spacing: 0.1em; }
+.stamp .num { font-family: var(--display); font-weight: 900; font-size: 2.7rem; margin: 2px 0; }
+.stamp .num small { font-size: 0.9rem; font-family: var(--mono); }
+.stamp.high { color: var(--green); }
+.stamp.mid { color: var(--amber); }
+.stamp.low { color: var(--red); }
+
+.toggle { display: flex; width: 100%; justify-content: space-between; align-items: center; border: none; border-top: 1.5px dashed var(--ink); background: transparent; color: var(--ink); font-family: var(--mono); font-weight: 700; font-size: 15px; padding: 12px 26px; cursor: pointer; text-align: left; }
+.toggle:hover { background: rgba(242, 212, 92, 0.3); }
+.toggle .sign { font-size: 20px; transition: transform .2s; }
+.toggle[aria-expanded="true"] .sign { transform: rotate(45deg); }
+
+.detail { display: none; border-top: 1.5px dashed var(--ink); padding: 24px 26px 26px; }
+.detail.open { display: block; }
+.detail-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 22px 36px; }
+.note h4 { font-family: var(--mono); font-weight: 700; font-size: 14px; letter-spacing: 0.05em; margin-bottom: 4px; }
+.note h4 b { color: var(--red); margin-right: 6px; }
+.note p { font-size: 15.5px; }
+.note.risk p { color: var(--red); }
+.note.wide { grid-column: 1 / -1; }
+
+.links { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 24px; }
+.links a { font-family: var(--mono); font-weight: 700; font-size: 15px; color: var(--ink); border: 2px solid var(--ink); padding: 7px 14px; text-decoration: none; background: var(--paper); box-shadow: 3px 3px 0 var(--ink); }
+.links a:hover { background: var(--marker); }
+.links a.primary { background: var(--ink); color: var(--paper); }
+.links a.primary:hover { background: var(--red); }
+
+footer { border-top: 3px double var(--ink); margin-top: 40px; padding: 18px 0 28px; font-family: var(--mono); font-size: 14px; }
+
+/* ── MOBİL ────────────────────────────────────────────── */
+@media (max-width: 860px) {
+  .intro { grid-template-columns: 1fr; gap: 28px; padding-top: 40px; }
+  .fields { grid-template-columns: 1fr 1fr; }
+}
+@media (max-width: 560px) {
+  .wrap { padding: 0 18px; }
+  .masthead .wrap { flex-direction: column; align-items: flex-start; }
+  .report-meta { text-align: left; }
+  .fields { grid-template-columns: 1fr; }
+  .order { padding: 26px 18px 20px; }
+  .go { width: 100%; }
+  .dossier-main { grid-template-columns: 1fr; padding: 22px 18px 18px; }
+  .stamp { position: absolute; top: 12px; right: 12px; width: 82px; height: 82px; }
+  .stamp .num { font-size: 1.9rem; }
+  .stamp .lbl { font-size: 10px; }
+  .dossier h3 { font-size: 1.5rem; padding-right: 86px; }
+  .facts { padding-right: 86px; }
   .detail-grid { grid-template-columns: 1fr; }
-  h1 { font-size: 2.4rem; }
+  .toggle, .detail { padding-left: 18px; padding-right: 18px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  * { animation: none !important; transition: none !important; }
 }
 </style>
 </head>
 <body>
- 
-<nav>
-  <div class="logo">TR<span>Scout</span></div>
-  <div class="nav-tag">Amerika → Türkiye Startup Radar</div>
-</nav>
- 
-<section class="hero">
-  <div class="eyebrow">Yapay Zeka Destekli Araştırma</div>
-  <h1>Amerika'nın <em>kazananları</em>,<br>Türkiye'nin <em>fırsatları</em>.</h1>
-  <p class="hero-sub">Yatırım almış US startuplarını analiz eder, Türkiye pazarına uygunluğunu, pazar momentumunu ve giriş bariyerini değerlendirir.</p>
-</section>
- 
-<section class="search-panel">
-  <div class="filters-grid">
-    <div class="filter-group">
-      <label>Sektör</label>
-      <select id="sector">
-        <option value="">Tüm sektörler</option>
-        <option value="fintech">Fintech</option>
-        <option value="ecommerce">E-ticaret / D2C</option>
-        <option value="saas">SaaS / B2B</option>
-        <option value="healthtech">Healthtech</option>
-        <option value="edtech">Edtech</option>
-        <option value="ai">AI / ML araçları</option>
-        <option value="logistics">Lojistik</option>
-        <option value="proptech">Proptech</option>
-        <option value="gaming">Gaming</option>
-        <option value="hrtech">HR Tech</option>
-      </select>
-    </div>
-    <div class="filter-group">
-      <label>Pazar Momentumu</label>
-      <select id="momentum">
-        <option value="">Fark etmez</option>
-        <option value="pioneer">🧬 Öncü ol — Dünyada da yeni, yüksek risk yüksek ödül</option>
-        <option value="proven">🎯 Kopyala & kazan — ABD'de kanıtlandı, TR'de boşluk var</option>
-        <option value="moving">⏳ Son fırsat — TR'de başladı, hızlı hareket et</option>
-      </select>
-    </div>
-    <div class="filter-group">
-      <label>Giriş Bariyeri</label>
-      <select id="barrier">
-        <option value="">Fark etmez</option>
-        <option value="open">🔓 Açık pazar — hızlı gir</option>
-        <option value="mid">🔒 Orta bariyer — network şart</option>
-        <option value="fortress">🏰 Kaleli pazar — sermaye gerekli</option>
-      </select>
-    </div>
-    <div class="filter-group">
-      <label>&nbsp;</label>
-      <button class="search-btn" id="searchBtn">Tara →</button>
-    </div>
+
+<header class="masthead">
+  <div class="wrap">
+    <div class="logo"><span class="logo-mark" aria-hidden="true"></span>TRSCOUT</div>
+    <div class="report-meta">SAHA RAPORU <strong id="reportNo">No. —</strong><br><span id="reportDate"></span></div>
   </div>
-  <div class="status-bar">
-    <div class="dot" id="dot"></div>
-    <span id="statusText">Filtreleri seç ve aramayı başlat.</span>
-  </div>
-</section>
- 
-<section class="results-section" id="resultsSection" style="display:none">
-  <div class="results-header">
-    <div class="results-count" id="resultsCount"></div>
-  </div>
-  <div class="cards" id="cardsGrid"></div>
-</section>
- 
-<footer><strong>TRScout</strong> — Veriler yapay zeka tarafından derlenir. Yatırım kararı vermeden önce kaynakları doğrulayın.</footer>
- 
+</header>
+
+<main class="wrap">
+  <section class="intro">
+    <div>
+      <p class="kicker">// GÖREV</p>
+      <h1>Dünyada yatırım alan fikirler. <span class="mark">Türkiye'de</span> boşta olanlar.</h1>
+      <p class="lede">TRScout yeni yatırım almış girişimlerin haberlerini tarar ve her birini Türkiye pazarına ne kadar uyarlanabileceğine göre puanlar.</p>
+    </div>
+    <ol class="steps">
+      <li><b>01</b>Yatırım haberlerini tara</li>
+      <li><b>02</b>Girişimleri ayıkla</li>
+      <li><b>03</b>Türkiye'ye göre puanla</li>
+    </ol>
+  </section>
+
+  <form class="order" id="searchForm" novalidate>
+    <span class="order-title">ARAMA EMRİ</span>
+    <div class="fields">
+      <div class="field">
+        <label for="sector">Sektör</label>
+        <select id="sector" name="sector">
+          <option value="">Tüm sektörler</option>
+          <option value="fintech">Fintech</option>
+          <option value="ecommerce">E-ticaret / D2C</option>
+          <option value="saas">SaaS / B2B</option>
+          <option value="ai">Yapay zeka araçları</option>
+          <option value="healthtech">Sağlık teknolojisi</option>
+          <option value="edtech">Eğitim teknolojisi</option>
+          <option value="logistics">Lojistik</option>
+          <option value="proptech">Emlak teknolojisi</option>
+          <option value="hrtech">İK teknolojisi</option>
+          <option value="climate">İklim / enerji</option>
+          <option value="foodtech">Gıda teknolojisi</option>
+          <option value="gaming">Oyun</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="region">Bölge</label>
+        <select id="region" name="region">
+          <option value="">Tüm dünya</option>
+          <option value="us">ABD</option>
+          <option value="europe">Avrupa</option>
+          <option value="asia">Asya</option>
+          <option value="mea">Orta Doğu ve Afrika</option>
+          <option value="latam">Latin Amerika</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="stage">Yatırım aşaması</label>
+        <select id="stage" name="stage">
+          <option value="">Fark etmez</option>
+          <option value="seed">Pre-seed ve Seed</option>
+          <option value="a">Series A</option>
+          <option value="late">Series B ve sonrası</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="period">Zaman aralığı</label>
+        <select id="period" name="period">
+          <option value="m">Son 1 ay</option>
+          <option value="m3" selected>Son 3 ay</option>
+          <option value="y">Son 1 yıl</option>
+        </select>
+      </div>
+    </div>
+    <div class="order-bottom">
+      <label class="check">
+        <input type="checkbox" id="smallTeam" name="smallTeam">
+        <span class="box" aria-hidden="true"></span>
+        <span>Küçük ekiple başlanabilir<small>Lisans ya da büyük sermaye gerektirmeyenler</small></span>
+      </label>
+      <button type="submit" class="go" id="goBtn">TARAMAYI BAŞLAT →</button>
+    </div>
+  </form>
+
+  <p class="status" id="status" role="status" aria-live="polite"></p>
+
+  <section id="results" aria-label="Sonuçlar">
+    <div class="empty">Henüz dosya yok. Filtreleri seç ve taramayı başlat.</div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">TRScout · Dosyalar yapay zeka ile derlenir. Karar vermeden önce kaynağı kendin doğrula.</div>
+</footer>
+
 <script>
 // Sunucudan (yapay zekadan) gelen her metin HTML'e basılmadan önce kaçışlanır (XSS koruması)
 function esc(v) {
@@ -228,151 +297,148 @@ function safeUrl(u) {
   } catch { return ''; }
 }
 
-function scoreClass(s) { return s>=8?'score-high':s>=6?'score-mid':'score-low'; }
+const $ = id => document.getElementById(id);
 
-function momentumTagClass(m) {
-  if (!m) return 'tag-revenue';
-  if (m.includes('kanıtladı')) return 'tag-momentum-proven';
-  if (m.includes('yeni')) return 'tag-momentum-pioneer';
-  return 'tag-momentum-moving';
+// Rapor numarası: yılın kaçıncı günü
+(function stampHeader() {
+  const now = new Date();
+  const dayOfYear = Math.floor((now - new Date(now.getFullYear(), 0, 0)) / 86400000);
+  $('reportNo').textContent = 'No. ' + String(dayOfYear).padStart(3, '0');
+  $('reportDate').textContent = now.toLocaleDateString('tr-TR', { day: '2-digit', month: 'long', year: 'numeric' });
+})();
+
+function scoreClass(s) { return s >= 8 ? 'high' : s >= 6 ? 'mid' : 'low'; }
+
+const REG = {
+  'düşük': { label: 'Düşük regülasyon', color: 'var(--green)' },
+  'orta': { label: 'Orta regülasyon', color: 'var(--amber)' },
+  'yüksek': { label: 'Yüksek regülasyon', color: 'var(--red)' }
+};
+
+function selectedLabel(id) {
+  const el = $(id);
+  return el.options[el.selectedIndex].text;
 }
 
-function barrierTagClass(b) {
-  if (!b) return 'tag-revenue';
-  if (b.includes('Açık')) return 'tag-barrier-open';
-  if (b.includes('Orta')) return 'tag-barrier-mid';
-  return 'tag-barrier-fortress';
-}
+function renderDossiers(data) {
+  const box = $('results');
+  const summary = [selectedLabel('sector'), selectedLabel('region'), selectedLabel('stage'), selectedLabel('period')];
+  if ($('smallTeam').checked) summary.push('Küçük ekip');
 
-function regDot(r) {
-  if (r === 'düşük') return '<span class="reg-dot reg-low-dot"></span>';
-  if (r === 'orta') return '<span class="reg-dot reg-mid-dot"></span>';
-  return '<span class="reg-dot reg-high-dot"></span>';
-}
-
-function regLabel(r) {
-  if (r === 'düşük') return 'Düşük Regülasyon';
-  if (r === 'orta') return 'Orta Regülasyon';
-  return 'Yüksek Regülasyon';
-}
-
-function hypeEmoji(h) {
-  if (h === 'sessiz') return '🥶 Sessiz fırsat';
-  if (h === 'yükselen') return '🔥 Yükselen trend';
-  return '💥 Peak hype';
-}
-
-function toggleCard(i) {
-  document.getElementById('b'+i).classList.toggle('open');
-  document.getElementById('h'+i).classList.toggle('open');
-}
-
-function renderCards(data) {
-  const grid = document.getElementById('cardsGrid');
-  document.getElementById('resultsSection').style.display = 'block';
-  document.getElementById('resultsCount').innerHTML = `<span>${data.length}</span> startup bulundu`;
-  grid.innerHTML = '';
+  box.innerHTML = `
+    <div class="results-head">
+      <h2>Bulunan dosyalar (${data.length})</h2>
+      <div class="summary">${summary.map(esc).join(' · ')}</div>
+    </div>
+    <div class="dossiers"></div>`;
+  const list = box.querySelector('.dossiers');
 
   data.forEach((s, i) => {
     const score = Number(s.trScore) || 0;
     const website = safeUrl(s.website);
     const googleUrl = 'https://www.google.com/search?q=' + encodeURIComponent((s.name || '') + ' startup');
-    const card = document.createElement('div');
-    card.className = 'card';
-    card.style.animationDelay = (i*0.07)+'s';
-    card.innerHTML = `
-      <div class="card-header" id="h${i}">
-        <div class="card-left">
-          <div class="tag-bar">
-            <span class="tag tag-sector">${esc(s.sector)}</span>
-            ${s.momentum ? `<span class="tag ${momentumTagClass(s.momentum)}">${esc(s.momentum)}</span>` : ''}
-            ${s.barrier ? `<span class="tag ${barrierTagClass(s.barrier)}">${esc(s.barrier)}</span>` : ''}
-            ${s.revenueModel ? `<span class="tag tag-revenue">${esc(s.revenueModel)}</span>` : ''}
-            <span class="tag tag-reg">${regDot(s.regulatoryRisk)}${regLabel(s.regulatoryRisk)}</span>
-            <span class="hype-tag">${hypeEmoji(s.hype)}</span>
+    const reg = REG[s.regulatoryRisk] || REG['orta'];
+    const no = String(i + 1).padStart(2, '0');
+    const facts = [s.stage, s.country, s.foundedYear ? 'Kuruluş ' + s.foundedYear : ''].filter(Boolean);
+
+    const el = document.createElement('article');
+    el.className = 'dossier';
+    el.style.animationDelay = (i * 0.07) + 's';
+    el.innerHTML = `
+      <div class="dossier-tab">DOSYA ${no}</div>
+      <div class="dossier-main">
+        <div>
+          <h3>${esc(s.name)}</h3>
+          <div class="facts">${facts.map(f => `<span>${esc(f)}</span>`).join('')}</div>
+          <p class="one-liner">${esc(s.oneLiner)}</p>
+          <div class="tags">
+            ${s.sector ? `<span class="tag sector">${esc(s.sector)}</span>` : ''}
+            ${s.revenueModel ? `<span class="tag">${esc(s.revenueModel)}</span>` : ''}
+            ${s.momentum ? `<span class="tag">${esc(s.momentum)}</span>` : ''}
+            ${s.barrier ? `<span class="tag">${esc(s.barrier)}</span>` : ''}
+            <span class="tag"><span class="dot" style="background:${reg.color}"></span>${reg.label}</span>
           </div>
-          <div class="card-name">${esc(s.name)}</div>
-          <div class="card-oneliner">${esc(s.oneLiner)}</div>
         </div>
-        <div class="card-right">
-          <div class="score-wrap">
-            <div class="score-badge ${scoreClass(score)}">
-              <div class="score-num">${score}</div>
-              <div class="score-lbl">TR</div>
-            </div>
-            <div class="expand-hint">DETAY ↓</div>
-          </div>
+        <div class="stamp ${scoreClass(score)}" aria-label="Türkiye uyum skoru ${score} / 10">
+          <div><div class="lbl">TR UYUM</div><div class="num">${score}<small>/10</small></div></div>
         </div>
       </div>
-      <div class="card-body" id="b${i}">
-        <div class="card-inner">
-          <div class="highlight-row">
-            <div class="hl-item">
-              <div class="hl-label">📊 TR Pazar Büyüklüğü</div>
-              <div class="hl-value">${esc(s.marketSize || '-')}</div>
-            </div>
-            <div class="hl-item">
-              <div class="hl-label">⚡ Momentum Detayı</div>
-              <div class="hl-value">${esc(s.momentumDetail || '-')}</div>
-            </div>
-            <div class="hl-item">
-              <div class="hl-label">🏗️ Bariyer Detayı</div>
-              <div class="hl-value">${esc(s.barrierDetail || '-')}</div>
-            </div>
-          </div>
-          <div class="detail-grid">
-            <div class="detail-block">
-              <div class="detail-label">🇺🇸 Ne yapıyor?</div>
-              <div class="detail-text">${esc(s.whatItDoes)}</div>
-            </div>
-            <div class="detail-block">
-              <div class="detail-label">🇹🇷 Türkiye fırsatı</div>
-              <div class="detail-text">${esc(s.trOpportunity)}</div>
-            </div>
-            <div class="detail-block">
-              <div class="detail-label">⚠️ En büyük risk</div>
-              <div class="detail-text risk">${esc(s.trRisk)}</div>
-            </div>
-            <div class="detail-block">
-              <div class="detail-label">🏁 Türkiye rakibi</div>
-              <div class="detail-text">${esc(s.competitor)}</div>
-            </div>
-            <div class="detail-block" style="grid-column:1/-1">
-              <div class="detail-label">💡 Gelir modeli detayı</div>
-              <div class="detail-text">${esc(s.revenueDetail || '-')}</div>
-            </div>
-          </div>
-          <div class="card-footer">
-            ${website ? `<a class="btn primary" href="${esc(website)}" target="_blank" rel="noopener noreferrer">Siteye git ↗</a>` : ''}
-            <a class="btn" href="${esc(googleUrl)}" target="_blank" rel="noopener noreferrer">Google'da ara</a>
-          </div>
+      <button type="button" class="toggle" aria-expanded="false" aria-controls="detail${i}">
+        <span>Dosyayı aç</span><span class="sign" aria-hidden="true">+</span>
+      </button>
+      <div class="detail" id="detail${i}">
+        <div class="detail-grid">
+          <div class="note"><h4><b>01</b>NE YAPIYOR</h4><p>${esc(s.whatItDoes || '-')}</p></div>
+          <div class="note"><h4><b>02</b>TÜRKİYE FIRSATI</h4><p>${esc(s.trOpportunity || '-')}</p></div>
+          <div class="note"><h4><b>03</b>PAZAR BÜYÜKLÜĞÜ</h4><p>${esc(s.marketSize || '-')}</p></div>
+          <div class="note"><h4><b>04</b>TÜRKİYE'DEKİ RAKİP</h4><p>${esc(s.competitor || '-')}</p></div>
+          <div class="note"><h4><b>05</b>NEDEN ŞİMDİ</h4><p>${esc(s.momentumDetail || '-')}</p></div>
+          <div class="note"><h4><b>06</b>GİRİŞ BARİYERİ</h4><p>${esc(s.barrierDetail || '-')}</p></div>
+          <div class="note"><h4><b>07</b>GELİR MODELİ</h4><p>${esc(s.revenueDetail || '-')}</p></div>
+          <div class="note risk"><h4><b>08</b>EN BÜYÜK RİSK</h4><p>${esc(s.trRisk || '-')}</p></div>
+        </div>
+        <div class="links">
+          ${website ? `<a class="primary" href="${esc(website)}" target="_blank" rel="noopener noreferrer">Siteye git ↗</a>` : ''}
+          <a href="${esc(googleUrl)}" target="_blank" rel="noopener noreferrer">Google'da ara ↗</a>
         </div>
       </div>`;
-    card.querySelector('.card-header').addEventListener('click', () => toggleCard(i));
-    grid.appendChild(card);
+
+    const btn = el.querySelector('.toggle');
+    btn.addEventListener('click', () => {
+      const open = btn.getAttribute('aria-expanded') !== 'true';
+      btn.setAttribute('aria-expanded', String(open));
+      btn.firstElementChild.textContent = open ? 'Dosyayı kapat' : 'Dosyayı aç';
+      el.querySelector('.detail').classList.toggle('open', open);
+    });
+    list.appendChild(el);
   });
+}
+
+// Tarama 20-50 saniye sürdüğü için aşamaları gösteren bir "teleks" ekranı
+function startTeletype() {
+  const steps = ['Yatırım haberleri taranıyor', 'Girişimler ayıklanıyor', 'Türkiye pazarına göre puanlanıyor', 'Dosyalar hazırlanıyor'];
+  $('results').innerHTML = `<div class="teletype">${steps.map(s => `<p>&gt; ${s}</p>`).join('')}<div class="clock">Geçen süre: 0 sn · genelde 20-50 sn sürer</div></div>`;
+  const lines = $('results').querySelectorAll('.teletype p');
+  const clock = $('results').querySelector('.clock');
+  const started = Date.now();
+  let current = 0;
+  lines[0].classList.add('now');
+  const timer = setInterval(() => {
+    const sec = Math.round((Date.now() - started) / 1000);
+    clock.textContent = `Geçen süre: ${sec} sn · genelde 20-50 sn sürer`;
+    const target = Math.min(lines.length - 1, Math.floor(sec / 9));
+    while (current < target) {
+      lines[current].classList.remove('now');
+      lines[current].classList.add('done');
+      current++;
+      lines[current].classList.add('now');
+    }
+  }, 1000);
+  return () => clearInterval(timer);
 }
 
 let searching = false;
 
-async function runSearch() {
+async function runSearch(event) {
+  if (event) event.preventDefault();
   if (searching) return; // Arama sürerken yeni istek atma
   searching = true;
 
-  const sector = document.getElementById('sector').value;
-  const momentum = document.getElementById('momentum').value;
-  const barrier = document.getElementById('barrier').value;
-  const btn = document.getElementById('searchBtn');
-  const dot = document.getElementById('dot');
-  const st = document.getElementById('statusText');
-
-  btn.disabled = true; btn.textContent = 'Taranıyor...';
-  dot.className = 'dot active';
-  st.textContent = 'AI analiz yapıyor, 20-40 saniye sürebilir...';
-  document.getElementById('resultsSection').style.display = 'none';
+  const btn = $('goBtn');
+  const status = $('status');
+  btn.disabled = true; btn.textContent = 'TARANIYOR…';
+  status.className = 'status';
+  status.textContent = '';
+  const stopTeletype = startTeletype();
 
   try {
-    const params = new URLSearchParams({ sector, momentum, barrier });
+    const params = new URLSearchParams({
+      sector: $('sector').value,
+      region: $('region').value,
+      stage: $('stage').value,
+      period: $('period').value,
+      smallTeam: $('smallTeam').checked ? '1' : ''
+    });
     const res = await fetch('/api/search?' + params);
     let json;
     try {
@@ -381,25 +447,27 @@ async function runSearch() {
       throw new Error(`Sunucudan geçersiz cevap geldi (HTTP ${res.status}).`);
     }
     if (!json.success) throw new Error(json.error || 'Bilinmeyen hata');
+
     const sourceLabel = {
-      serper: 'Google (Serper)',
+      serper: 'Google Haberler',
       web_search: 'Claude web araması',
-      'serper+web_search': 'Google (Serper) + Claude web araması'
+      'serper+web_search': 'Google Haberler + Claude web araması'
     }[json.meta?.source] || 'bilinmiyor';
-    st.textContent = `${json.data.length} startup bulundu · Kaynak: ${sourceLabel}`;
-    renderCards(json.data);
+    stopTeletype();
+    status.textContent = `> ${json.data.length} dosya hazır · kaynak: ${sourceLabel}`;
+    renderDossiers(json.data);
   } catch (err) {
-    st.textContent = 'Hata: ' + err.message;
+    stopTeletype();
+    status.className = 'status error';
+    status.textContent = '> HATA: ' + err.message;
+    $('results').innerHTML = '<div class="empty">Tarama tamamlanamadı. Filtreleri değiştirip tekrar dene.</div>';
   } finally {
-    dot.className = 'dot';
-    btn.disabled = false; btn.textContent = 'Tara →';
+    btn.disabled = false; btn.textContent = 'TARAMAYI BAŞLAT →';
     searching = false;
   }
 }
 
-document.getElementById('searchBtn').addEventListener('click', runSearch);
-document.addEventListener('keydown', e => { if (e.key === 'Enter') runSearch(); });
+$('searchForm').addEventListener('submit', runSearch);
 </script>
 </body>
 </html>
- 
