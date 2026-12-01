@@ -6,7 +6,9 @@ const app = express();
 const PORT = process.env.PORT || 3000;
 
 const MODEL = 'claude-sonnet-5-5';
-const MIN_SERPER_RESULTS = 3;       // Bundan azsa Claude web aramasına geç
+const MIN_SERPER_RESULTS = 3;       // Serper'dan bundan az haber gelirse Claude web aramasına geç
+const TARGET_STARTUPS = 5;          // Kullanıcıya gösterilmek istenen startup sayısı
+const MIN_STARTUPS = 3;             // Bundan az startup çıkarsa eksikleri web aramasıyla tamamla
 const WEB_SEARCH_MAX_USES = 3;      // Claude web aramasında en fazla arama sayısı
 const RATE_LIMIT_WINDOW_MS = 15 * 60 * 1000;
 const RATE_LIMIT_MAX = 10;          // IP başına 15 dakikada en fazla tarama
@@ -83,14 +85,16 @@ const BARRIER = {
 
 // ─── 1. kaynak: Serper (ucuz) ────────────────────────────────────────────────
 
-async function searchWithSerper(query) {
-  const response = await fetch('https://google.serper.dev/search', {
+// Google Haberler araması: başlıklar "X raises $10M seed" biçiminde, şirket adı içerir.
+// tbs: qdr:m = son 1 ay, qdr:y = son 1 yıl
+async function searchWithSerper({ q, tbs }) {
+  const response = await fetch('https://google.serper.dev/news', {
     method: 'POST',
     headers: {
       'X-API-KEY': process.env.SERPER_API_KEY,
       'Content-Type': 'application/json'
     },
-    body: JSON.stringify({ q: query, num: 10, gl: 'us', hl: 'en' })
+    body: JSON.stringify({ q, tbs, num: 10, gl: 'us', hl: 'en' })
   });
 
   if (!response.ok) {
@@ -103,7 +107,7 @@ async function searchWithSerper(query) {
   }
 
   const data = await response.json();
-  return data?.organic || [];
+  return data?.news || [];
 }
 
 // Metindeki en büyük yıl eşikten küçükse eski haber sayılır; yıl yoksa dahil edilir
@@ -123,11 +127,19 @@ async function fetchFromSerper(sectorKey) {
   const y = yearWindow();
   const label = SECTOR_LABELS[sectorKey] || '';
   const queries = [
-    `${label} startup raises seed series A funding ${y.previous} ${y.current}`.trim(),
-    `${label} startup funding round techcrunch ${y.current}`.trim()
+    { q: `${label} startup raises seed round`.trim(), tbs: 'qdr:m' },
+    { q: `${label} startup raises series A`.trim(), tbs: 'qdr:y' }
   ];
 
-  const settled = await Promise.allSettled(queries.map(searchWithSerper));
+  // Google Haberler aynı sorguya bazen boş dönüyor: boş gelirse son 1 yılla bir kez daha dene
+  const searchWithRetry = async query => {
+    const results = await searchWithSerper(query);
+    if (results.length > 0 || query.tbs === 'qdr:y') return results;
+    console.log(`[SERPER] Boş sonuç, son 1 yılla tekrar deneniyor: ${query.q}`);
+    return searchWithSerper({ ...query, tbs: 'qdr:y' });
+  };
+
+  const settled = await Promise.allSettled(queries.map(searchWithRetry));
   const errors = settled.filter(s => s.status === 'rejected').map(s => s.reason?.message);
   errors.forEach(e => console.error('[SERPER]', e));
 
@@ -148,10 +160,12 @@ async function fetchFromSerper(sectorKey) {
 
   const fresh = filterFreshResults(unique, y.newsCutoff);
   console.log(`[SERPER] ${unique.length} sonuçtan ${fresh.length} taze kaldı`);
-  return fresh.slice(0, 12).map((r, i) => ({
+  return fresh.slice(0, 20).map((r, i) => ({
     index: i + 1,
     title: r?.title || '',
     snippet: r?.snippet || '',
+    date: r?.date || '',
+    source: r?.source || '',
     url: r?.link || ''
   }));
 }
@@ -188,13 +202,13 @@ revenueModel: "Abonelik", "Marketplace", "Finansal ürün", "Doğrudan satış"
 hype: "sessiz", "yükselen", "zirve"
 trScore: 1-10 arası tam sayı`;
 
-function buildPrompts({ sectorKey, momentum, barrier, searchData }) {
+function buildPrompts({ sectorKey, momentum, barrier, searchData, count = TARGET_STARTUPS, exclude = [] }) {
   const y = yearWindow();
   const sectorText = SECTOR_LABELS[sectorKey] || 'tüm sektörler';
 
   const sourceRule = searchData
     ? '1. SADECE verilen arama sonuçlarının title veya snippet alanlarında geçen gerçek şirket adlarını kullan. Kendi eğitim verinden şirket adı üretme.'
-    : `1. web_search aracıyla ${y.previous}-${y.current} döneminde ABD'de seed veya Series A yatırımı almış startup haberlerini ara. SADECE aramada bulduğun gerçek şirketleri kullan. Kendi eğitim verinden şirket adı üretme.`;
+    : `1. web_search aracıyla son birkaç aya ait tek tek yatırım haberlerini ara (ör. "${SECTOR_LABELS[sectorKey] || ''} startup raises seed round", "... raises series A"). Liste ve rehber sayfaları yerine şirket adını başlıkta veren haberleri kullan. Hedefin istenen sayıda şirket bulmak: ilk arama yetmezse farklı kelimelerle tekrar ara. SADECE aramada bulduğun gerçek şirketleri yaz. Kendi eğitim verinden şirket adı üretme.`;
 
   const system = `Sen bir startup veri analiz motorusun.
 
@@ -213,8 +227,8 @@ ${sourceRule}
 - Sektör: ${sectorText}
 - Momentum: ${MOMENTUM[momentum] || 'herhangi'}
 - Bariyer: ${BARRIER[barrier] || 'herhangi'}
-
-Türkiye için en uygun 5 şirketi seç ve analiz et. Çıktı biçimi:
+${exclude.length ? `- Bu şirketler zaten listede, tekrar etme: ${exclude.join(', ')}\n` : ''}
+Türkiye için en uygun ${count} şirketi seç ve analiz et. Çıktı biçimi:
 
 ${OUTPUT_SCHEMA}`;
 
@@ -226,7 +240,8 @@ async function callClaude(client, { system, user, useWebSearch }) {
   const params = {
     model: MODEL,
     max_tokens: 16000,
-    output_config: { effort: 'low' },
+    // Hazır veriyi analiz etmek için düşük efor yeterli; web aramasında düşük efor ilk bulduğuyla yetiniyor
+    output_config: { effort: useWebSearch ? 'medium' : 'low' },
     // Claude bir isteği güvenlik sebebiyle reddederse sunucu tarafında başka modelle tekrar dener
     betas: ['server-side-fallback-2026-07-01'],
     fallbacks: 'default',
@@ -260,6 +275,7 @@ async function callClaude(client, { system, user, useWebSearch }) {
     .filter(b => b.type === 'text')
     .map(b => b.text)
     .join('');
+  if (process.env.DEBUG) console.log('[CLAUDE] Ham cevap:\n' + text);
   return parseStartups(text);
 }
 
@@ -361,15 +377,23 @@ app.get('/api/search', rateLimit, async (req, res) => {
       useWebSearch: !searchData
     }));
 
-    // Serper verisinden geçerli şirket çıkmadıysa bir kez de web aramasıyla dene
-    if (startups.length === 0 && source === 'serper') {
-      console.log('[SEARCH] Serper verisinden geçerli startup çıkmadı, web aramasına geçiliyor');
-      fallbackReason = 'Serper verisinden geçerli startup çıkmadı';
-      source = 'web_search';
-      startups = validateStartups(await callClaude(client, {
-        ...buildPrompts({ sectorKey, momentum, barrier, searchData: null }),
+    // Serper verisinden yeterli startup çıkmadıysa eksikleri bir kez web aramasıyla tamamla
+    if (source === 'serper' && startups.length < MIN_STARTUPS) {
+      const missing = TARGET_STARTUPS - startups.length;
+      console.log(`[SEARCH] Serper'dan ${startups.length} startup çıktı, ${missing} tanesi web aramasıyla tamamlanıyor`);
+      fallbackReason = `Serper verisinden ${startups.length} startup çıktı`;
+      const extra = validateStartups(await callClaude(client, {
+        ...buildPrompts({
+          sectorKey, momentum, barrier, searchData: null,
+          count: missing,
+          exclude: startups.map(s => s.name)
+        }),
         useWebSearch: true
       }));
+      const seen = new Set(startups.map(s => s.name.trim().toLowerCase()));
+      const fresh = extra.filter(s => !seen.has(s.name.trim().toLowerCase()));
+      startups = [...startups, ...fresh].slice(0, TARGET_STARTUPS);
+      if (fresh.length) source = startups.length > fresh.length ? 'serper+web_search' : 'web_search';
     }
 
     if (startups.length === 0) {

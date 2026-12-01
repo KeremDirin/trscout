@@ -381,7 +381,11 @@ async function runSearch() {
       throw new Error(`Sunucudan geçersiz cevap geldi (HTTP ${res.status}).`);
     }
     if (!json.success) throw new Error(json.error || 'Bilinmeyen hata');
-    const sourceLabel = json.meta?.source === 'serper' ? 'Google (Serper)' : 'Claude web araması';
+    const sourceLabel = {
+      serper: 'Google (Serper)',
+      web_search: 'Claude web araması',
+      'serper+web_search': 'Google (Serper) + Claude web araması'
+    }[json.meta?.source] || 'bilinmiyor';
     st.textContent = `${json.data.length} startup bulundu · Kaynak: ${sourceLabel}`;
     renderCards(json.data);
   } catch (err) {
