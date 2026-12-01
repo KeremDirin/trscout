@@ -11,9 +11,22 @@ Amerika'da yatırım almış startupları Türkiye pazarına uygunluğuna göre 
 
 ## Teknolojiler
 - Node.js + Express
-- Anthropic Claude API (claude-sonnet-4-5)
+- Anthropic Claude API (claude-sonnet-5-5) + Claude web araması
+- Serper (Google arama API'si)
 - Vanilla HTML/CSS/JS
-- Deploy: Railway
 
-## Canlı Site
-https://trscout-production.up.railway.app
+## Nasıl arar?
+1. Önce Serper ile güncel yatırım haberlerini çeker (ucuz).
+2. Serper hata verirse, kredisi biterse ya da yeterli sonuç bulamazsa Claude'un kendi web aramasına geçer.
+3. Claude bulunan şirketleri Türkiye pazarı açısından analiz eder.
+
+## Lokalde çalıştırma
+Node.js 22.9 veya üstü gerekir.
+
+```
+npm install
+cp .env.example .env   # sonra .env içine anahtarları yaz
+npm start
+```
+
+Tarayıcıda http://localhost:3000 adresini aç.

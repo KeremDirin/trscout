@@ -124,6 +124,7 @@ select:focus { outline: none; border-color: var(--accent); }
  
 /* FOOTER */
 .card-footer { display: flex; gap: 8px; padding-top: 1.2rem; border-top: 1px solid var(--border); flex-wrap: wrap; }
+a.btn { text-decoration: none; display: inline-block; }
 .btn { font-size: 12px; padding: 7px 16px; border-radius: 7px; border: 1px solid var(--border); background: transparent; color: var(--text2); cursor: pointer; font-family: 'DM Sans', sans-serif; transition: all 0.2s; font-weight: 400; }
 .btn:hover { border-color: var(--accent); color: var(--accent); }
 .btn.primary { background: var(--accent); color: #0a0a0a; border-color: var(--accent); font-weight: 600; }
@@ -195,7 +196,7 @@ footer strong { color: var(--text2); }
     </div>
     <div class="filter-group">
       <label>&nbsp;</label>
-      <button class="search-btn" id="searchBtn" onclick="runSearch()">Tara →</button>
+      <button class="search-btn" id="searchBtn">Tara →</button>
     </div>
   </div>
   <div class="status-bar">
@@ -214,77 +215,89 @@ footer strong { color: var(--text2); }
 <footer><strong>TRScout</strong> — Veriler yapay zeka tarafından derlenir. Yatırım kararı vermeden önce kaynakları doğrulayın.</footer>
  
 <script>
+// Sunucudan (yapay zekadan) gelen her metin HTML'e basılmadan önce kaçışlanır (XSS koruması)
+function esc(v) {
+  return String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+// Sadece http(s) adreslerine link verilir
+function safeUrl(u) {
+  try {
+    const url = new URL(u);
+    return ['http:', 'https:'].includes(url.protocol) ? url.href : '';
+  } catch { return ''; }
+}
+
 function scoreClass(s) { return s>=8?'score-high':s>=6?'score-mid':'score-low'; }
- 
+
 function momentumTagClass(m) {
   if (!m) return 'tag-revenue';
-  if (m.includes('kanıtladı') || m === 'proven') return 'tag-momentum-proven';
-  if (m.includes('yeni') || m === 'pioneer') return 'tag-momentum-pioneer';
+  if (m.includes('kanıtladı')) return 'tag-momentum-proven';
+  if (m.includes('yeni')) return 'tag-momentum-pioneer';
   return 'tag-momentum-moving';
 }
- 
+
 function barrierTagClass(b) {
   if (!b) return 'tag-revenue';
-  if (b.includes('Açık') || b === 'open') return 'tag-barrier-open';
-  if (b.includes('Orta') || b === 'mid') return 'tag-barrier-mid';
+  if (b.includes('Açık')) return 'tag-barrier-open';
+  if (b.includes('Orta')) return 'tag-barrier-mid';
   return 'tag-barrier-fortress';
 }
- 
+
 function regDot(r) {
   if (r === 'düşük') return '<span class="reg-dot reg-low-dot"></span>';
   if (r === 'orta') return '<span class="reg-dot reg-mid-dot"></span>';
   return '<span class="reg-dot reg-high-dot"></span>';
 }
- 
+
 function regLabel(r) {
   if (r === 'düşük') return 'Düşük Regülasyon';
   if (r === 'orta') return 'Orta Regülasyon';
   return 'Yüksek Regülasyon';
 }
- 
+
 function hypeEmoji(h) {
   if (h === 'sessiz') return '🥶 Sessiz fırsat';
   if (h === 'yükselen') return '🔥 Yükselen trend';
   return '💥 Peak hype';
 }
- 
+
 function toggleCard(i) {
-  const h = document.getElementById('h'+i), b = document.getElementById('b'+i);
-  b.classList.toggle('open');
-  h.classList.toggle('open');
+  document.getElementById('b'+i).classList.toggle('open');
+  document.getElementById('h'+i).classList.toggle('open');
 }
- 
+
 function renderCards(data) {
   const grid = document.getElementById('cardsGrid');
   document.getElementById('resultsSection').style.display = 'block';
   document.getElementById('resultsCount').innerHTML = `<span>${data.length}</span> startup bulundu`;
   grid.innerHTML = '';
- 
+
   data.forEach((s, i) => {
-    const sc = scoreClass(s.trScore);
-    const mc = momentumTagClass(s.momentum);
-    const bc = barrierTagClass(s.barrier);
+    const score = Number(s.trScore) || 0;
+    const website = safeUrl(s.website);
+    const googleUrl = 'https://www.google.com/search?q=' + encodeURIComponent((s.name || '') + ' startup');
     const card = document.createElement('div');
     card.className = 'card';
     card.style.animationDelay = (i*0.07)+'s';
     card.innerHTML = `
-      <div class="card-header" id="h${i}" onclick="toggleCard(${i})">
+      <div class="card-header" id="h${i}">
         <div class="card-left">
           <div class="tag-bar">
-            <span class="tag tag-sector">${s.sector}</span>
-            ${s.momentum ? `<span class="tag ${mc}">${s.momentum}</span>` : ''}
-            ${s.barrier ? `<span class="tag ${bc}">${s.barrier}</span>` : ''}
-            ${s.revenueModel ? `<span class="tag tag-revenue">${s.revenueModel}</span>` : ''}
+            <span class="tag tag-sector">${esc(s.sector)}</span>
+            ${s.momentum ? `<span class="tag ${momentumTagClass(s.momentum)}">${esc(s.momentum)}</span>` : ''}
+            ${s.barrier ? `<span class="tag ${barrierTagClass(s.barrier)}">${esc(s.barrier)}</span>` : ''}
+            ${s.revenueModel ? `<span class="tag tag-revenue">${esc(s.revenueModel)}</span>` : ''}
             <span class="tag tag-reg">${regDot(s.regulatoryRisk)}${regLabel(s.regulatoryRisk)}</span>
             <span class="hype-tag">${hypeEmoji(s.hype)}</span>
           </div>
-          <div class="card-name">${s.name}</div>
-          <div class="card-oneliner">${s.oneLiner}</div>
+          <div class="card-name">${esc(s.name)}</div>
+          <div class="card-oneliner">${esc(s.oneLiner)}</div>
         </div>
         <div class="card-right">
           <div class="score-wrap">
-            <div class="score-badge ${sc}">
-              <div class="score-num">${s.trScore}</div>
+            <div class="score-badge ${scoreClass(score)}">
+              <div class="score-num">${score}</div>
               <div class="score-lbl">TR</div>
             </div>
             <div class="expand-hint">DETAY ↓</div>
@@ -296,79 +309,92 @@ function renderCards(data) {
           <div class="highlight-row">
             <div class="hl-item">
               <div class="hl-label">📊 TR Pazar Büyüklüğü</div>
-              <div class="hl-value">${s.marketSize}</div>
+              <div class="hl-value">${esc(s.marketSize || '-')}</div>
             </div>
             <div class="hl-item">
               <div class="hl-label">⚡ Momentum Detayı</div>
-              <div class="hl-value">${s.momentumDetail || '-'}</div>
+              <div class="hl-value">${esc(s.momentumDetail || '-')}</div>
             </div>
             <div class="hl-item">
               <div class="hl-label">🏗️ Bariyer Detayı</div>
-              <div class="hl-value">${s.barrierDetail || '-'}</div>
+              <div class="hl-value">${esc(s.barrierDetail || '-')}</div>
             </div>
           </div>
           <div class="detail-grid">
             <div class="detail-block">
               <div class="detail-label">🇺🇸 Ne yapıyor?</div>
-              <div class="detail-text">${s.whatItDoes}</div>
+              <div class="detail-text">${esc(s.whatItDoes)}</div>
             </div>
             <div class="detail-block">
               <div class="detail-label">🇹🇷 Türkiye fırsatı</div>
-              <div class="detail-text">${s.trOpportunity}</div>
+              <div class="detail-text">${esc(s.trOpportunity)}</div>
             </div>
             <div class="detail-block">
               <div class="detail-label">⚠️ En büyük risk</div>
-              <div class="detail-text risk">${s.trRisk}</div>
+              <div class="detail-text risk">${esc(s.trRisk)}</div>
             </div>
             <div class="detail-block">
               <div class="detail-label">🏁 Türkiye rakibi</div>
-              <div class="detail-text">${s.competitor}</div>
+              <div class="detail-text">${esc(s.competitor)}</div>
             </div>
             <div class="detail-block" style="grid-column:1/-1">
               <div class="detail-label">💡 Gelir modeli detayı</div>
-              <div class="detail-text">${s.revenueDetail || '-'}</div>
+              <div class="detail-text">${esc(s.revenueDetail || '-')}</div>
             </div>
           </div>
           <div class="card-footer">
-            ${s.url ? `<button class="btn primary" onclick="window.open('${s.url}','_blank')">Siteye git ↗</button>` : ''}
-            <button class="btn" onclick="window.open('https://www.google.com/search?q=${encodeURIComponent(s.name+' startup')}','_blank')">Google'da ara</button>
+            ${website ? `<a class="btn primary" href="${esc(website)}" target="_blank" rel="noopener noreferrer">Siteye git ↗</a>` : ''}
+            <a class="btn" href="${esc(googleUrl)}" target="_blank" rel="noopener noreferrer">Google'da ara</a>
           </div>
         </div>
       </div>`;
+    card.querySelector('.card-header').addEventListener('click', () => toggleCard(i));
     grid.appendChild(card);
   });
 }
- 
+
+let searching = false;
+
 async function runSearch() {
+  if (searching) return; // Arama sürerken yeni istek atma
+  searching = true;
+
   const sector = document.getElementById('sector').value;
   const momentum = document.getElementById('momentum').value;
   const barrier = document.getElementById('barrier').value;
   const btn = document.getElementById('searchBtn');
   const dot = document.getElementById('dot');
   const st = document.getElementById('statusText');
- 
+
   btn.disabled = true; btn.textContent = 'Taranıyor...';
   dot.className = 'dot active';
-  st.textContent = 'AI analiz yapıyor, 15-20 saniye sürebilir...';
+  st.textContent = 'AI analiz yapıyor, 20-40 saniye sürebilir...';
   document.getElementById('resultsSection').style.display = 'none';
- 
+
   try {
     const params = new URLSearchParams({ sector, momentum, barrier });
     const res = await fetch('/api/search?' + params);
-    const json = await res.json();
-    if (!json.success) throw new Error(json.error);
-    st.textContent = `${json.data.length} startup bulundu.`;
-    dot.className = 'dot';
+    let json;
+    try {
+      json = await res.json();
+    } catch {
+      throw new Error(`Sunucudan geçersiz cevap geldi (HTTP ${res.status}).`);
+    }
+    if (!json.success) throw new Error(json.error || 'Bilinmeyen hata');
+    const sourceLabel = json.meta?.source === 'serper' ? 'Google (Serper)' : 'Claude web araması';
+    st.textContent = `${json.data.length} startup bulundu · Kaynak: ${sourceLabel}`;
     renderCards(json.data);
-  } catch(err) {
+  } catch (err) {
     st.textContent = 'Hata: ' + err.message;
+  } finally {
     dot.className = 'dot';
+    btn.disabled = false; btn.textContent = 'Tara →';
+    searching = false;
   }
- 
-  btn.disabled = false; btn.textContent = 'Tara →';
 }
- 
-document.addEventListener('keydown', e => { if(e.key==='Enter') runSearch(); });
+
+document.getElementById('searchBtn').addEventListener('click', runSearch);
+document.addEventListener('keydown', e => { if (e.key === 'Enter') runSearch(); });
 </script>
 </body>
 </html>
