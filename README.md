@@ -26,7 +26,7 @@ Her filtre aramanın kendisini değiştirir:
 - Vanilla HTML/CSS/JS
 
 ## Nasıl arar?
-1. Önce Serper ile güncel yatırım haberlerini çeker (ucuz).
+1. Önce Serper ile güncel yatırım haberlerini çeker.
 2. Serper hata verirse, kredisi biterse ya da yeterli sonuç bulamazsa Claude'un kendi web aramasına geçer.
 3. Claude bulunan şirketleri Türkiye pazarı açısından analiz eder.
 
