@@ -114,6 +114,9 @@ h1 { font-family: var(--display); font-weight: 850; font-stretch: 112%; font-siz
 .results-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; border-bottom: 2px solid var(--ink); padding-bottom: 10px; margin-bottom: 30px; }
 .results-head h2 { font-family: var(--display); font-weight: 850; font-stretch: 110%; font-size: 1.6rem; letter-spacing: -0.015em; }
 .results-head .summary { font-family: var(--mono); font-size: 14px; }
+.results-head .sample-tag { display: inline-block; font-family: var(--mono); font-size: 13px; font-weight: 700; letter-spacing: 0.06em; background: var(--marker); padding: 2px 8px; margin-right: 10px; vertical-align: middle; }
+.results-head .when { font-family: var(--mono); font-size: 13px; color: var(--ink-soft); margin-top: 4px; }
+.quota { font-family: var(--mono); font-size: 13px; color: var(--ink-soft); margin-top: 10px; min-height: 18px; }
 
 .dossiers { display: flex; flex-direction: column; gap: 40px; padding-bottom: 40px; }
 
@@ -271,6 +274,7 @@ footer { border-top: 3px double var(--ink); margin-top: 40px; padding: 18px 0 28
       <button type="submit" class="go" id="goBtn">TARAMAYI BAŞLAT →</button>
     </div>
   </form>
+  <p class="quota" id="quota"></p>
 
   <p class="status" id="status" role="status" aria-live="polite"></p>
 
@@ -315,19 +319,38 @@ const REG = {
   'yüksek': { label: 'Yüksek regülasyon', color: 'var(--red)' }
 };
 
-function selectedLabel(id) {
-  const el = $(id);
-  return el.options[el.selectedIndex].text;
+const SOURCE_LABELS = {
+  serper: 'Google Haberler',
+  web_search: 'Claude web araması',
+  'serper+web_search': 'Google Haberler + Claude web araması'
+};
+
+function showQuota(q) {
+  if (!q) return;
+  $('quota').textContent = q.remaining > 0
+    ? `Bugün kalan yeni tarama: ${q.remaining}/${q.limit} · Daha önce yapılmış bir taramayı tekrar açmak hakkından yemez.`
+    : `Bugünkü yeni tarama hakkı doldu (${q.limit}/${q.limit}). Önceden yapılmış taramalar hâlâ açılabilir.`;
 }
 
-function renderDossiers(data) {
+// En son gösterilen rapor: hata olursa ekran boş kalmasın diye geri getirilir
+let lastReport = null;
+
+function renderDossiers(data, meta = {}, isSample = false) {
+  lastReport = { data, meta, isSample };
   const box = $('results');
-  const summary = [selectedLabel('sector'), selectedLabel('region'), selectedLabel('stage'), selectedLabel('period')];
-  if ($('smallTeam').checked) summary.push('Küçük ekip');
+  const l = meta.labels || {};
+  const summary = [l.sector, l.region, l.stage, l.period].filter(Boolean);
+  if (l.smallTeam) summary.push('Küçük ekip');
+  const when = meta.createdAt
+    ? new Date(meta.createdAt).toLocaleDateString('tr-TR', { day: '2-digit', month: 'long', year: 'numeric' })
+    : '';
 
   box.innerHTML = `
     <div class="results-head">
-      <h2>Bulunan dosyalar (${data.length})</h2>
+      <div>
+        <h2>${isSample ? '<span class="sample-tag">ÖRNEK RAPOR</span>' : ''}Bulunan dosyalar (${data.length})</h2>
+        ${when ? `<div class="when">Tarama tarihi: ${esc(when)}${SOURCE_LABELS[meta.source] ? ' · kaynak: ' + esc(SOURCE_LABELS[meta.source]) : ''}</div>` : ''}
+      </div>
       <div class="summary">${summary.map(esc).join(' · ')}</div>
     </div>
     <div class="dossiers"></div>`;
@@ -446,21 +469,20 @@ async function runSearch(event) {
     } catch {
       throw new Error(`Sunucudan geçersiz cevap geldi (HTTP ${res.status}).`);
     }
+    showQuota(json.quota);
     if (!json.success) throw new Error(json.error || 'Bilinmeyen hata');
 
-    const sourceLabel = {
-      serper: 'Google Haberler',
-      web_search: 'Claude web araması',
-      'serper+web_search': 'Google Haberler + Claude web araması'
-    }[json.meta?.source] || 'bilinmiyor';
     stopTeletype();
-    status.textContent = `> ${json.data.length} dosya hazır · kaynak: ${sourceLabel}`;
-    renderDossiers(json.data);
+    status.textContent = json.meta?.cached
+      ? `> ${json.data.length} dosya hazır · bu filtreyle son 24 saatte tarama yapılmıştı, kayıttan açıldı`
+      : `> ${json.data.length} dosya hazır`;
+    renderDossiers(json.data, json.meta);
   } catch (err) {
     stopTeletype();
     status.className = 'status error';
     status.textContent = '> HATA: ' + err.message;
-    $('results').innerHTML = '<div class="empty">Tarama tamamlanamadı. Filtreleri değiştirip tekrar dene.</div>';
+    if (lastReport) renderDossiers(lastReport.data, lastReport.meta, lastReport.isSample);
+    else $('results').innerHTML = '<div class="empty">Tarama tamamlanamadı. Filtreleri değiştirip tekrar dene.</div>';
   } finally {
     btn.disabled = false; btn.textContent = 'TARAMAYI BAŞLAT →';
     searching = false;
@@ -468,6 +490,15 @@ async function runSearch(event) {
 }
 
 $('searchForm').addEventListener('submit', runSearch);
+
+// Sayfa açılınca API harcamadan örnek raporu göster
+(async function loadSample() {
+  try {
+    const json = await (await fetch('/api/sample')).json();
+    showQuota(json.quota);
+    if (json.success && !lastReport) renderDossiers(json.data, json.meta, true);
+  } catch { /* örnek yoksa boş ekran kalır */ }
+})();
 </script>
 </body>
 </html>

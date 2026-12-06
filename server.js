@@ -1,3 +1,4 @@
+const fs = require('fs');
 const path = require('path');
 const express = require('express');
 const Anthropic = require('@anthropic-ai/sdk');
@@ -11,14 +12,20 @@ const TARGET_STARTUPS = 5;          // Kullanıcıya gösterilmek istenen startu
 const MIN_STARTUPS = 3;             // Bundan az startup çıkarsa eksikleri web aramasıyla tamamla
 const WEB_SEARCH_MAX_USES = 3;      // Claude web aramasında en fazla arama sayısı
 const RATE_LIMIT_WINDOW_MS = 15 * 60 * 1000;
-const RATE_LIMIT_MAX = 10;          // IP başına 15 dakikada en fazla tarama
+const RATE_LIMIT_MAX = 3;           // IP başına 15 dakikada en fazla yeni tarama
+const DAILY_SEARCH_LIMIT = Number(process.env.DAILY_SEARCH_LIMIT) || 10; // Tüm ziyaretçiler için günlük yeni tarama sınırı
+const CACHE_TTL_MS = 24 * 60 * 60 * 1000; // Aynı filtreyle yapılan tarama 24 saat önbellekten gelir
+const SAMPLE_PATH = path.join(__dirname, 'data', 'sample.json');
 
-// Yayına alınınca (Railway vb.) proxy arkasında gerçek IP'yi görmek için TRUST_PROXY=1 ver.
+// Yayına alınınca (Render, Railway vb.) proxy arkasında gerçek IP'yi görmek için TRUST_PROXY=1 ver.
 if (process.env.TRUST_PROXY) app.set('trust proxy', 1);
 
 app.use(express.json());
 // Sadece public/ klasörü servis edilir; server.js, package.json ve .env dışarı açılmaz.
 app.use(express.static(path.join(__dirname, 'public')));
+
+// Ping servisi (UptimeRobot vb.) siteyi uyanık tutmak için buraya istek atar. API çağırmaz.
+app.get('/health', (req, res) => res.json({ ok: true }));
 
 // ─── Filtreler ───────────────────────────────────────────────────────────────
 // Her filtre aramanın kendisini değiştirir: sorguya kelime ekler veya tarih aralığını belirler.
@@ -83,21 +90,46 @@ class AppError extends Error {
   }
 }
 
-// IP başına basit istek sınırı (ek paket gerektirmez)
+// IP başına basit istek sınırı (ek paket gerektirmez). Sınırı aştıysa false döner.
 const hits = new Map();
-function rateLimit(req, res, next) {
+function takeRateLimitSlot(ip) {
   const now = Date.now();
-  const ip = req.ip || 'unknown';
   const recent = (hits.get(ip) || []).filter(t => now - t < RATE_LIMIT_WINDOW_MS);
-  if (recent.length >= RATE_LIMIT_MAX) {
-    return res.status(429).json({
-      success: false,
-      error: 'Çok fazla tarama yaptın. Birkaç dakika sonra tekrar dene.'
-    });
-  }
+  if (recent.length >= RATE_LIMIT_MAX) return false;
   recent.push(now);
   hits.set(ip, recent);
-  next();
+  return true;
+}
+
+// Tüm ziyaretçiler için günlük yeni tarama sınırı (İstanbul saatiyle gece yarısı sıfırlanır)
+const daily = { day: '', count: 0 };
+function quota() {
+  const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Istanbul' });
+  if (daily.day !== today) {
+    daily.day = today;
+    daily.count = 0;
+  }
+  return { limit: DAILY_SEARCH_LIMIT, remaining: Math.max(0, DAILY_SEARCH_LIMIT - daily.count) };
+}
+
+// Aynı filtreyle yapılan taramalar 24 saat boyunca önbellekten, ücretsiz döner
+const cache = new Map();
+function getCached(key) {
+  const hit = cache.get(key);
+  if (!hit) return null;
+  if (Date.now() - hit.at > CACHE_TTL_MS) {
+    cache.delete(key);
+    return null;
+  }
+  return hit.payload;
+}
+
+// Örnek rapor: sayfa açılınca gösterilir, API harcamaz
+let samplePayload = null;
+try {
+  samplePayload = JSON.parse(fs.readFileSync(SAMPLE_PATH, 'utf8'));
+} catch {
+  console.log('[SAMPLE] data/sample.json yok, örnek rapor gösterilmeyecek');
 }
 
 // ─── 1. kaynak: Serper Google Haberler (ucuz) ────────────────────────────────
@@ -341,8 +373,8 @@ function toAppError(err) {
     return new AppError("Claude API'ye bağlanılamadı. İnternet bağlantını kontrol et.", 503, err.message);
   }
   if (err instanceof Anthropic.APIError) {
-    if (/credit balance/i.test(err.message)) {
-      return new AppError("Claude API bakiyesi bitti. Anthropic Console'dan kredi yükle.", 503, err.message);
+    if (/credit balance|spend limit|usage limit/i.test(err.message)) {
+      return new AppError('Demonun bu ayki API bütçesi doldu. Örnek rapora ve önceki taramalara göz atabilirsin.', 503, err.message);
     }
     return new AppError(`Claude API hatası (${err.status}).`, 502, err.message);
   }
@@ -351,13 +383,52 @@ function toAppError(err) {
 
 // ─── ANA ROUTE ───────────────────────────────────────────────────────────────
 
-app.get('/api/search', rateLimit, async (req, res) => {
+function filterLabels(f) {
+  return {
+    sector: SECTORS[f.sector].label,
+    region: REGIONS[f.region].label,
+    stage: STAGES[f.stage].label,
+    period: PERIODS[f.period].label,
+    smallTeam: f.smallTeam
+  };
+}
+
+app.get('/api/sample', (req, res) => {
+  if (!samplePayload) return res.status(404).json({ success: false, error: 'Örnek rapor yok' });
+  res.json({ ...samplePayload, quota: quota() });
+});
+
+app.get('/api/search', async (req, res) => {
   const filters = readFilters(req.query);
+  const cacheKey = JSON.stringify(filters);
+
+  // Önbellekte varsa API'ye gitmeden dön; sınırlara sayılmaz
+  const cached = getCached(cacheKey);
+  if (cached) {
+    console.log('[CACHE] Önbellekten döndü:', cacheKey);
+    return res.json({ ...cached, meta: { ...cached.meta, cached: true }, quota: quota() });
+  }
+
+  if (quota().remaining <= 0) {
+    return res.status(429).json({
+      success: false,
+      error: 'Bugünlük yeni tarama hakkı doldu. Örnek rapor ve daha önce yapılmış taramalar açık; yarın tekrar dene.',
+      quota: quota()
+    });
+  }
+  if (!takeRateLimitSlot(req.ip || 'unknown')) {
+    return res.status(429).json({
+      success: false,
+      error: 'Kısa sürede çok fazla tarama yaptın. 15 dakika sonra tekrar dene.',
+      quota: quota()
+    });
+  }
 
   try {
     if (!process.env.ANTHROPIC_API_KEY) {
       throw new AppError('ANTHROPIC_API_KEY eksik. .env dosyasına ekle.', 500);
     }
+    daily.count++; // Tarama başlarken sayılır: hata verse de API harcamış olabilir
     const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
     console.log('[SEARCH] Filtreler:', JSON.stringify(filters));
 
@@ -409,11 +480,17 @@ app.get('/api/search', rateLimit, async (req, res) => {
     startups = startups.sort((a, b) => b.trScore - a.trScore).slice(0, TARGET_STARTUPS);
 
     console.log(`[SUCCESS] ${startups.length} startup döndürüldü (kaynak: ${source})`);
-    res.json({ success: true, data: startups, meta: { source, fallbackReason, filters } });
+    const payload = {
+      success: true,
+      data: startups,
+      meta: { source, fallbackReason, filters, labels: filterLabels(filters), createdAt: new Date().toISOString() }
+    };
+    cache.set(cacheKey, { at: Date.now(), payload });
+    res.json({ ...payload, quota: quota() });
   } catch (rawErr) {
     const err = toAppError(rawErr);
     console.error('[ERROR]', err.message);
-    res.status(err.status).json({ success: false, error: err.userMessage });
+    res.status(err.status).json({ success: false, error: err.userMessage, quota: quota() });
   }
 });
 

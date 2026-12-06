@@ -27,6 +27,11 @@ Her filtre aramanın kendisini değiştirir:
 2. Serper hata verirse, kredisi biterse ya da yeterli sonuç bulamazsa Claude'un kendi web aramasına geçer.
 3. Claude bulunan şirketleri Türkiye pazarı açısından analiz eder.
 
+## Demo korumaları
+- Sayfa açılınca API harcamayan bir **örnek rapor** gösterilir (`data/sample.json`).
+- Aynı filtreyle yapılan taramalar 24 saat **önbellekten** döner.
+- Günde en fazla `DAILY_SEARCH_LIMIT` (varsayılan 10) yeni tarama, IP başına 15 dakikada 3 tarama.
+
 ## Lokalde çalıştırma
 Node.js 22.9 veya üstü gerekir.
 
