@@ -2,6 +2,9 @@
 
 Dünyada yeni yatırım almış girişimleri bulup Türkiye pazarına ne kadar uyarlanabileceklerini analiz eden AI destekli araştırma aracı.
 
+**Canlı demo:** https://trscout.onrender.com
+(Ücretsiz sunucuda çalışır; uzun süre ziyaret olmadıysa ilk açılış 30-50 saniye sürebilir.)
+
 ## Filtreler
 Her filtre aramanın kendisini değiştirir:
 - **Sektör** — fintech, SaaS, sağlık, lojistik, iklim ve diğerleri
